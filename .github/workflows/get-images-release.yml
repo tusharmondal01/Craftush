@@ -1,0 +1,202 @@
+name: Publish isolated Get Images 05
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/get-images-release.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: craftush-github-pages
+  cancel-in-progress: false
+
+jobs:
+  verify-get-images-release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - name: Check out reviewed Get Images source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          ref: fa8a2ce25490703ee10f863430c9b6009b50fc98
+          path: candidate
+          fetch-depth: 2
+      - name: Check out the currently published baseline
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          ref: 046f12a35b61b28591cf658bb0af09fd980d4fa8
+          path: baseline
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: candidate/package-lock.json
+      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b
+      - name: Build and test reviewed source
+        working-directory: candidate
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+          npm test
+          PAGES_BASE_PATH=/Craftush PAGES_API_BASE=https://craftush.tushar-mondal.workers.dev node scripts/build-github-pages.mjs
+      - name: Reproduce the currently published baseline with identical locked dependencies
+        working-directory: baseline
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+          PAGES_BASE_PATH=/Craftush PAGES_API_BASE=https://craftush.tushar-mondal.workers.dev node scripts/build-github-pages.mjs
+      - name: Verify exact additions, unchanged tools and isolated Get Images readiness
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { execFileSync } from 'node:child_process';
+          import { readdir, readFile } from 'node:fs/promises';
+          import { join } from 'node:path';
+          import { createHash } from 'node:crypto';
+          
+          const candidate = 'candidate';
+          const baseline = 'baseline';
+          const candidateSHA = 'fa8a2ce25490703ee10f863430c9b6009b50fc98';
+          const baselineSHA = '046f12a35b61b28591cf658bb0af09fd980d4fa8';
+          const backend = 'https://craftush.tushar-mondal.workers.dev';
+          const site = 'https://tusharmondal01.github.io/Craftush/';
+          const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8' }).trim();
+          assert.equal(git(candidate, 'rev-parse', 'HEAD'), candidateSHA);
+          assert.equal(git(baseline, 'rev-parse', 'HEAD'), baselineSHA);
+          assert.equal(git(candidate, 'rev-parse', 'HEAD^'), baselineSHA);
+          for (const file of ['package.json', 'package-lock.json', 'scripts/verify-cloudflare-backend.mjs']) {
+            assert((await readFile(join(candidate, file))).equals(await readFile(join(baseline, file))), 'Release dependency inputs or ordinary verifier changed: ' + file);
+          }
+          
+          const hashes = {
+            'public/index.html': 'db591e350e3acb2bcc0353bf7a9c41ea41fe69b6e172afe5699c2f398853e6ed',
+            'public/admin/index.html': '222736156450f7b74899a869c283d865e4ba23ab6517cc791ef9844287661649',
+            'public/images/app.js': '25402c14b04206f69cd0e2744c07a481bfea242654f64fad04c9d5ff4c5d4133',
+            'public/get-images-row.css': '8102fd588f6962296e8da490fdd29b8ccab2f945e69fd8f2f56dc5063a51dcfa',
+            'public/get-images/index.html': '0c0358a371358bd6fa97a65048ffe1229a7bda9aa7840cc59a7849903c6ee6a9',
+            'public/get-images/app.js': '70e345ad04e63fc46b6ee5cc810eec10cd21eed00211ba188ed6f05d7385a83c',
+            'public/get-images/prompts.js': 'b8c5f3eba6b2f6a722937d5a9f3b5231237825fd1c5b66b6dca4a5b3f4c9af62',
+            'public/get-images/style.css': '9e24dac6ddf764980a338ac2a3b85de492a94cf9fdd042ff14babbac22615683',
+          };
+          assert.deepEqual(git(candidate, 'diff', '--name-only', baselineSHA, candidateSHA, '--', 'public').split('\n').sort(), Object.keys(hashes).sort());
+          for (const [path, expected] of Object.entries(hashes)) {
+            assert.equal(createHash('sha256').update(await readFile(join(candidate, path))).digest('hex'), expected, path);
+          }
+          
+          function onlyReviewedHomepageAddition(newHTML) {
+            const card = /<article class="slide" data-id="get"[^>]*>[\s\S]*?<\/article>\n/g;
+            const footer = /<a href="(?:\/Craftush)?\/get-images\/" data-tool-link="get">Get Images<\/a>/g;
+            const style = /<link rel="stylesheet" href="(?:\/Craftush)?\/get-images-row\.css\?v=20261202-1">\n/g;
+            for (const pattern of [card, footer, style]) assert.equal([...newHTML.matchAll(pattern)].length, 1, 'Missing or repeated Get Images homepage element');
+            for (const text of ['Five creative tools.', 'Five ways to bring your ideas to life.']) assert.equal(newHTML.split(text).length, 2);
+            const getCard = [...newHTML.matchAll(card)][0][0];
+            assert.match(getCard, /<span class="tag">05 · Get Images<\/span>/);
+            assert.match(getCard, /<h2 class="title">Get Images<\/h2>/);
+            assert.match(getCard, /href="(?:\/Craftush)?\/get-images\/"/);
+            assert.deepEqual([...newHTML.matchAll(/<article class="slide" data-id="([^"]+)"/g)].map(match => match[1]), ['visuals', 'comfy', 'documentary', 'get', 'images']);
+            return newHTML.replace(card, '').replace(footer, '').replace(style, '')
+              .replace('Five creative tools.', 'Four creative tools.')
+              .replace('Five ways to bring your ideas to life.', 'Four ways to bring your ideas to life.');
+          }
+          
+          const sourceHomepage = await readFile(join(candidate, 'public/index.html'), 'utf8');
+          const baselineHomepage = await readFile(join(baseline, 'public/index.html'), 'utf8');
+          assert.equal(onlyReviewedHomepageAddition(sourceHomepage), baselineHomepage);
+          for (const [id, number] of [['visuals', '02'], ['comfy', '03'], ['documentary', '04'], ['images', '06']]) {
+            const pattern = new RegExp('<article class="slide" data-id="' + id + '"[^>]*>[\\s\\S]*?<\\/article>');
+            const before = baselineHomepage.match(pattern)?.[0], after = sourceHomepage.match(pattern)?.[0];
+            assert(before && after, 'Existing card missing: ' + id);
+            assert.equal(after, before, 'Existing card changed: ' + id);
+            assert.match(after, new RegExp('<span class="tag">' + number + ' ·'));
+          }
+          
+          async function files(root, prefix = '') {
+            const result = [];
+            for (const item of await readdir(join(root, prefix), { withFileTypes: true })) {
+              const path = prefix ? prefix + '/' + item.name : item.name;
+              if (item.isDirectory()) result.push(...await files(root, path));
+              else { assert(item.isFile(), 'Unexpected non-file: ' + path); result.push(path); }
+            }
+            return result.sort();
+          }
+          
+          const oldOutput = join(baseline, 'dist-pages');
+          const newOutput = join(candidate, 'dist-pages');
+          const oldNames = await files(oldOutput), newNames = await files(newOutput);
+          const oldSet = new Set(oldNames), newSet = new Set(newNames);
+          assert.deepEqual(oldNames.filter(path => !newSet.has(path)), [], 'Existing published files were removed');
+          assert.deepEqual(newNames.filter(path => !oldSet.has(path)), [
+            'get-images-row.css', 'get-images/app.js', 'get-images/index.html', 'get-images/prompts.js', 'get-images/style.css',
+          ].sort(), 'Only the five Get Images files may be added');
+          const changed = [];
+          for (const path of oldNames) {
+            if (!(await readFile(join(oldOutput, path))).equals(await readFile(join(newOutput, path)))) changed.push(path);
+          }
+          assert.deepEqual(changed.sort(), ['admin/index.html', 'images/app.js', 'index.html'].sort(), 'Only the reviewed existing public files may change');
+          const oldHomepage = await readFile(join(oldOutput, 'index.html'), 'utf8');
+          const newHomepage = await readFile(join(newOutput, 'index.html'), 'utf8');
+          assert.equal(onlyReviewedHomepageAddition(newHomepage), oldHomepage);
+          
+          const headers = { Origin: 'https://tusharmondal01.github.io', 'Cache-Control': 'no-cache' };
+          async function request(url) {
+            const response = await fetch(url, { headers, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(30000) });
+            assert.equal(response.status, 200, url + ' status');
+            return response;
+          }
+          const healthResponse = await request(backend + '/api/health');
+          const health = await healthResponse.json();
+          assert.equal(health.ok, true);
+          assert.equal(health.version, '17');
+          assert.equal(health.adminConfigured, true);
+          assert.equal(health.storage, 'connected');
+          assert.equal(health.rateLimiting?.enabled, true);
+          assert.equal(healthResponse.headers.get('access-control-allow-origin'), 'https://tusharmondal01.github.io');
+          const getResponse = await request(backend + '/api/get-image-requests?action=meta');
+          assert.equal(getResponse.headers.get('access-control-allow-origin'), 'https://tusharmondal01.github.io');
+          const getMeta = await getResponse.json();
+          assert.equal(getMeta.enabled, true);
+          assert.equal(getMeta.codeRequired, true);
+          assert.equal(typeof getMeta.teamConfigured, 'boolean');
+          assert.equal(getMeta.generationConcurrency, 1);
+          assert.equal(getMeta.generationBatchSize, 10);
+          assert.equal(getMeta.uploadPolicy, 'local_folder');
+          assert.equal(getMeta.historyVisibility, 'owner_only');
+          
+          const currentHomepage = await (await request(site)).text();
+          assert(currentHomepage === oldHomepage || currentHomepage === newHomepage, 'The live homepage changed outside this reviewed release');
+          for (const path of ['hosting.json', 'github-pages-runtime.js', 'visuals/index.html', 'comfy/index.html', 'documentary/index.html', 'images/index.html', 'batch-images/index.html', 'batch-images/core.js']) {
+            const liveBytes = Buffer.from(await (await request(site + path)).arrayBuffer());
+            assert(liveBytes.equals(await readFile(join(oldOutput, path))), 'Existing live tool/runtime changed: ' + path);
+          }
+          for (const path of ['admin/index.html', 'images/app.js']) {
+            const liveBytes = Buffer.from(await (await request(site + path)).arrayBuffer());
+            assert(liveBytes.equals(await readFile(join(oldOutput, path))) || liveBytes.equals(await readFile(join(newOutput, path))), 'Unreviewed live Admin/client version: ' + path);
+          }
+          console.log('Verified fixed source commits and exact reviewed Get Images files.');
+          console.log('Verified ' + oldNames.length + ' original files: three reviewed changes, five additions, no removals.');
+          console.log('Verified unchanged cards 02/03/04/06, Get Images 05, live baseline and existing tool pages.');
+          console.log('Verified Get Images backend privacy/local delivery, storage, admin, rate limiting and GitHub CORS.');
+          NODE
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b
+        with:
+          path: candidate/dist-pages
+
+  deploy-get-images-release:
+    needs: verify-get-images-release
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: https://tusharmondal01.github.io/Craftush/
+    steps:
+      - name: Publish verified Get Images 05
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
