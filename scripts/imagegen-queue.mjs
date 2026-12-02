@@ -8,7 +8,7 @@ export function connection(value) {
   const url = new URL(value.backendURL);
   const loopback = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);
   if ((url.protocol !== 'https:' && !(loopback && url.protocol === 'http:')) || url.username || url.password || url.pathname !== '/' || url.search || url.hash) throw new Error('Use a secure backend origin or a local test server.');
-  if (value.version !== 1 || value.apiPath !== '/api/image-requests' || !uuid.test(value.runnerId) || !/^ir_[a-f0-9]{64}$/.test(value.runnerToken)) throw new Error('Invalid Craftush connection file.');
+  if (value.version !== 1 || !['/api/image-requests', '/api/get-image-requests'].includes(value.apiPath) || !uuid.test(value.runnerId) || !/^ir_[a-f0-9]{64}$/.test(value.runnerToken)) throw new Error('Invalid Craftush connection file.');
   return { version: 1, backendURL: url.origin, apiPath: value.apiPath, runnerId: value.runnerId, runnerToken: value.runnerToken };
 }
 export async function atomicJSON(path, value) {

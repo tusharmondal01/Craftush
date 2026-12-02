@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Get Images · Craftush</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/images/style.css?v=20261015-local-folder">
+  <link rel="stylesheet" href="/get-images/style.css?v=20261202-get-images">
+  <script type="module" src="/get-images/app.js?v=20261202-get-images"></script>
+</head>
+<body data-check-mode="manual" data-request-api="/api/get-image-requests" data-tool="get">
+  <a class="skip" href="#main">Skip to Get Images</a>
+  <div class="background" aria-hidden="true"></div>
+  <div class="wrap">
+    <header class="top">
+      <a class="logo" href="/" aria-label="Craftush studio"><span aria-hidden="true">✦</span> Craftush</a>
+      <nav aria-label="Studio navigation"><a href="/">All tools</a><a href="/admin">Admin</a></nav>
+    </header>
+    <main id="main">
+      <section class="intro" aria-labelledby="heading">
+        <span class="eyebrow">05 / Get Images</span>
+        <h1 id="heading">Your prompts.<br><span>A folder for every project.</span></h1>
+        <p>Upload a TXT file or paste your image prompts. Preview the individual prompts, then submit your project. The owner starts a Get Images check in chat and receives the finished folder.</p>
+        <div class="steps" aria-label="How it works"><span><b>1</b> Add and preview prompts</span><span><b>2</b> Submit your project</span><span><b>3</b> Owner generates in chat</span></div>
+      </section>
+
+      <div id="connectionNotice" class="notice" role="status">Checking the shared queue…</div>
+      <section id="accessSection" class="card access" aria-labelledby="accessHeading">
+        <span class="eyebrow">Get started</span>
+        <h2 id="accessHeading">Join your studio</h2>
+        <p class="help">Use your team code to submit requests. The owner receives the finished files in chat and keeps the private archive.</p>
+        <form id="accessForm">
+          <div class="form-grid">
+            <label class="field">Open as
+              <select id="accessRole"><option value="team">Team member</option><option value="owner">Studio owner</option></select>
+            </label>
+            <label class="field"><span id="credentialLabel">Team access code</span>
+              <input id="credential" type="password" required maxlength="256" autocomplete="off" aria-describedby="credentialHelp">
+            </label>
+          </div>
+          <p id="credentialHelp" class="help">Ask your studio owner for the code. It stays in memory until you leave or lock this page.</p>
+          <button id="accessButton" class="primary" type="submit" disabled>Open request form <span aria-hidden="true">↗</span></button>
+          <p id="accessMessage" class="message" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <div id="workspace" hidden>
+        <div class="workspace-bar"><div><span id="sessionLabel" class="eyebrow"></span><p id="sessionHelp" class="help">Submit a brief. The owner receives the finished folder in chat.</p></div><button id="lockButton" type="button">Lock this page</button></div>
+        <section class="generator-health" aria-labelledby="generatorHeading">
+          <div><h2 id="generatorHeading">Get Images generator</h2><p id="generatorStatus" role="status">Checking generator setup…</p><p id="generatorHeartbeat" class="help"></p></div>
+          <span id="generatorBadge" class="status-badge">Checking</span>
+        </section>
+        <section id="pairingSection" class="card pairing" aria-labelledby="pairingHeading" hidden>
+          <span class="eyebrow">One-time owner setup</span><h2 id="pairingHeading">Connect your generator computer</h2>
+          <p class="help">Connect your chosen Get Images chat once. This connection and queue are separate from node 06 Image Generator. Requests wait for the owner’s private Get Images check code.</p>
+          <ol class="pairing-steps"><li>Create and download the connection file below.</li><li>Give the downloaded file to Codex in your chat for the one-time connection.</li><li>Keep Codex open and your computer awake during an owner check. New requests do not start generation automatically.</li></ol>
+          <p class="help">No ChatGPT password or paid image API key is needed.</p>
+          <div class="actions"><button id="pairGenerator" class="primary" type="button">Create connection file <span aria-hidden="true">↗</span></button><button id="downloadPairing" type="button" hidden>Download connection file</button></div>
+          <p id="pairingMessage" class="message" role="status" aria-live="polite"></p>
+          <p id="pairingSecurity" class="help" hidden>Keep the connection file on your generator computer. It grants access to the image queue and is available here only until you leave or lock this page.</p>
+        </section>
+        <section id="requestSection" class="card" aria-labelledby="requestHeading">
+          <div class="section-head"><div><span class="eyebrow">Create a brief</span><h2 id="requestHeading">Submit image prompts</h2></div><span class="pill">One project, one folder</span></div>
+          <p class="help">Give each image its own prompt. The text stays private to the owner’s Get Images archive. Nothing generates automatically when you submit.</p>
+          <p id="requestDeliveryPolicy" class="help">Requests wait for an owner check in chat. Images are generated one by one. The owner receives all finished files in a folder named after your project, in chat.</p>
+          <form id="requestForm">
+            <div class="form-grid">
+              <label class="field">Your name <input id="requesterName" required maxlength="80" autocomplete="name" placeholder="e.g. Riya"></label>
+              <label class="field">Track or project name <input id="projectTitle" required maxlength="160" placeholder="e.g. Share Market"></label>
+            </div>
+            <section class="prompt-import" aria-labelledby="promptImportHeading">
+              <h3 id="promptImportHeading">Your image prompts</h3>
+              <label class="field">Upload a TXT file <input id="promptFile" type="file" accept=".txt,text/plain" aria-describedby="promptFileHelp"><span id="promptFileHelp" class="help">Optional · UTF-8 plain text · up to 1 MB. Or paste the text below.</span><span id="promptFileName" class="help"></span></label>
+              <label class="field">Paste or edit your prompts <textarea id="promptText" rows="8" maxlength="1048576" placeholder="A cinematic view of a quiet forest at sunrise.&#10;&#10;A bright studio photograph of a handmade ceramic cup." aria-describedby="promptTextHelp"></textarea><span id="promptTextHelp" class="help">Every prompt is submitted separately and stays as written. Shared style notes below apply to the whole project.</span></label>
+              <label class="field">How are your prompts separated? <select id="promptFormat"><option value="paragraphs">One prompt per paragraph (blank line between prompts)</option><option value="numbered">Numbered prompts — 1., 2., or Prompt 1:</option><option value="lines">One prompt per line</option><option value="whole">All the text is one image prompt</option></select></label>
+              <p class="help">Up to 200 prompts per project, with up to 20,000 characters per prompt. For prompts containing multiple paragraphs, choose numbered prompts or all text as one prompt.</p>
+              <div class="actions"><button id="previewPrompts" type="button">Preview image prompts</button><button id="clearPrompts" type="button">Clear prompts</button></div>
+              <p id="promptImportMessage" class="message" role="status" aria-live="polite"></p>
+              <div id="promptPreview" hidden><p id="promptPreviewCount" aria-live="polite"></p><div id="promptPreviewList" aria-label="Image prompt preview"></div></div>
+            </section>
+            <div hidden aria-hidden="true">
+            <fieldset class="choice"><legend>What are you requesting?</legend><label><input type="radio" name="requestMode" value="single" checked> One image</label><label><input type="radio" name="requestMode" value="batch"> Batch of images</label></fieldset>
+            <div id="singleFields"><label class="field">Image title <input id="singleTitle" maxlength="160" placeholder="e.g. The lost city"></label></div>
+            <div id="batchFields" hidden>
+              <label class="field">Titles — one per line <textarea id="batchTitles" rows="6" maxlength="40000" placeholder="The lost city&#10;Secrets beneath the ocean&#10;The world in 2050" aria-describedby="batchHelp"></textarea></label>
+              <p id="batchHelp" class="help">Up to 200 images. The prompt and style notes below apply to every title.</p>
+              <p id="batchCount" class="counter" aria-live="polite">0 titles</p>
+            </div>
+            <label class="field">Image prompt <textarea id="imagePrompt" rows="5" maxlength="12000" placeholder="Describe the scene, subject, composition and any exact text you want in the image. For a batch, explain how each title should guide its image."></textarea></label>
+            </div>
+            <label class="field">Shared style notes <textarea id="styleNotes" rows="3" maxlength="4000" placeholder="Colors, typography, mood, composition rules, text placement…"></textarea></label>
+            <div class="form-grid">
+              <div><span class="field-label" id="sizeLabel">Requested image size</span><div class="dimensions" role="group" aria-labelledby="sizeLabel"><label>Width <input id="imageWidth" type="number" min="64" max="8192" step="1" value="1080" required></label><span aria-hidden="true">×</span><label>Height <input id="imageHeight" type="number" min="64" max="8192" step="1" value="864" required></label><span class="unit">px</span></div><p class="help">Used as generation guidance. Actual image dimensions may vary.</p></div>
+              <label class="field">Benchmark or style reference <input id="referenceFile" type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="referenceHelp"><span id="referenceHelp" class="help">Optional · PNG, JPG or WebP · up to 5 MB</span></label>
+            </div>
+            <div id="referencePreview" class="reference-preview" hidden><img id="referencePreviewImage" alt="Your selected benchmark reference"><span id="referencePreviewName"></span><button id="clearReference" type="button">Remove</button></div>
+            <div class="form-footer"><button id="submitRequest" class="primary" type="submit" disabled>Submit request <span aria-hidden="true">↗</span></button><span class="help">Finished files go to the owner in chat.</span></div>
+            <p id="requestMessage" class="message" role="status" aria-live="polite"></p>
+            <div id="pendingSubmission" class="notice" hidden><p id="pendingMessage"></p><div class="actions"><button id="retrySubmission" type="button">Check by submitting the same request</button><button id="abandonSubmission" type="button">Discard this submission</button></div></div>
+          </form>
+        </section>
+
+        <section id="teamReceipt" class="card" aria-labelledby="teamReceiptHeading" hidden>
+          <span class="eyebrow">Submitted in this session</span><h2 id="teamReceiptHeading">Request accepted</h2>
+          <p id="teamReceiptMessage" class="help" role="status"></p>
+          <div id="teamStopControls" class="stop-controls">
+            <button id="teamStopRequest" class="danger" type="button">Stop this request</button>
+            <div id="teamStopConfirmation" hidden><p>Stop the remaining images? An image already generating may finish.</p><div class="actions"><button id="teamConfirmStop" class="danger" type="button">Yes, stop request</button><button id="teamKeepRunning" type="button">Keep running</button></div></div>
+          </div>
+          <p id="teamStopMessage" class="message" role="status" aria-live="polite"></p>
+          <p class="help">History and finished files are available to the owner only.</p>
+        </section>
+
+        <section id="queueSection" class="card" aria-labelledby="queueHeading" hidden>
+          <div class="section-head"><div><span class="eyebrow">Owner only</span><h2 id="queueHeading">Request archive</h2></div><button id="refreshQueue" type="button">Refresh</button></div>
+          <div class="queue-toolbar"><label class="field">Show on this page <select id="statusFilter"><option value="all">All statuses</option><option value="queued">Queued</option><option value="in_progress">Generating</option><option value="completed">Completed</option><option value="needs_attention">Needs attention</option><option value="cancelled">Cancelled</option></select></label><span id="queueTotal" class="help"></span></div>
+          <p class="help">Choose “Use next” for a queued request, then send your private Get Images check code in the chosen owner chat. “Cancel request” stops the remaining work and keeps saved files. Choosing a request does not start generation automatically.</p>
+          <p id="queueMessage" class="message" role="status" aria-live="polite"></p>
+          <div id="queueList" class="queue-list"></div>
+          <div class="pagination"><button id="previousPage" type="button" disabled>Previous</button><span id="pageLabel" class="help"></span><button id="nextPage" type="button" disabled>Next</button></div>
+        </section>
+
+        <section id="detailSection" class="card detail" aria-labelledby="detailHeading" hidden>
+          <div class="section-head"><div><span class="eyebrow">Request details</span><h2 id="detailHeading" tabindex="-1"></h2></div><button id="closeDetail" type="button">Close details</button></div>
+          <p id="detailMeta" class="help"></p><p id="detailDeliveryPolicy" class="help"></p><p id="detailMessage" class="message" role="status" aria-live="polite"></p>
+          <div id="stopControls" class="stop-controls" hidden>
+            <button id="stopRequest" type="button" class="danger">Stop request</button>
+            <div id="stopConfirmation" hidden>
+              <p>Stop the remaining images in this request? An image already generating may finish. Saved files and archived images are kept.</p>
+              <div class="actions"><button id="confirmStop" type="button" class="danger">Yes, stop request</button><button id="keepRunning" type="button">Keep running</button></div>
+            </div>
+          </div>
+          <p id="stopMessage" class="message" role="status" aria-live="polite"></p>
+          <details class="brief-tools"><summary>Export request briefs</summary><div class="actions"><button id="copyBrief" type="button">Copy full brief</button><button id="downloadBrief" type="button">Download brief .txt</button></div></details>
+          <details><summary>Shared style notes</summary><p id="detailStyle" class="preserve"></p></details>
+          <div id="detailNotes" class="notice" hidden></div>
+          <div id="detailReferences" class="asset-grid"></div>
+          <div id="detailItems" class="item-list"></div>
+          <div class="results-head"><div><h3>Archived website images</h3><span id="resultCount" class="help"></span></div><div id="bulkDownloadControls" hidden><button id="downloadAllResults" type="button" disabled>Download all (.zip)</button></div></div>
+          <p id="bulkDownloadMessage" class="message" role="status" aria-live="polite"></p>
+          <p id="resultsEmpty" class="help">New images are saved in the owner's folder in chat.</p>
+          <div id="detailResults" class="asset-grid"></div>
+
+          <details id="ownerControls" class="owner-controls" hidden>
+            <summary>Advanced recovery controls</summary>
+            <p class="help">Finished folders are shared in your Codex chat. These owner controls are available if a request needs attention.</p>
+            <form id="recoveryForm">
+              <label class="field">Reviewed recovery receipt <textarea id="recoveryReceipt" rows="5" placeholder="Paste the recovery receipt prepared in your Codex chat"></textarea></label>
+              <p class="help">Keeps saved images and the original attempt history. No images are uploaded. Generation still requires a fresh start in chat.</p>
+              <label><input id="authorizeConnectionRetry" type="checkbox"> I authorize retrying the connection-failed image identified in this receipt.</label>
+              <button id="recoverBatch" type="submit">Apply reviewed recovery</button>
+              <p id="recoveryMessage" class="message" role="status" aria-live="polite"></p>
+            </form>
+            <form id="statusForm">
+              <div class="form-grid"><label class="field">Request status <select id="ownerStatus"><option value="queued">Queued</option><option value="in_progress">Generating</option><option value="completed">Completed</option><option value="needs_attention">Needs attention</option><option value="cancelled">Cancelled</option></select></label><label class="field">Owner's note <textarea id="ownerNotes" rows="2" maxlength="4000" placeholder="Optional update for your team"></textarea></label></div>
+              <button id="saveStatus" type="submit">Save status and note</button><p id="statusMessage" class="message" role="status" aria-live="polite"></p>
+            </form>
+            <form id="deliveryForm">
+              <label class="field">Finished images <input id="deliveryFiles" type="file" accept="image/png,image/jpeg,image/webp" multiple aria-describedby="deliveryHelp"></label>
+              <p id="deliveryHelp" class="help">Choose up to 10 images at a time, each up to 5 MB. Match each file to its requested title before uploading.</p>
+              <div id="deliveryMapping" class="delivery-mapping"></div>
+              <button id="deliverButton" class="primary" type="submit" disabled>Upload finished images <span aria-hidden="true">↗</span></button>
+              <p id="deliveryMessage" class="message" role="status" aria-live="polite"></p>
+            </form>
+          </details>
+        </section>
+      </div>
+    </main>
+    <footer>Craftush · Get Images<span>Powered by your connected Codex generator</span></footer>
+  </div>
+</body>
+</html>

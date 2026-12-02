@@ -148,12 +148,13 @@ function updateFields(body) {
   return result;
 }
 
-export function createImageRequestsHandler({ openStore, readSettings, env, safeEqual, json, now = () => new Date().toISOString() }) {
+export function createImageRequestsHandler({ openStore, readSettings, env, safeEqual, json, now = () => new Date().toISOString(),
+  cardId = 'images', teamCodeKey = 'teamCode', apiPath = '/api/image-requests' }) {
   return async request => {
     try {
       const store = openStore(), settings = await readSettings(store), url = new URL(request.url);
-      const enabled = settings.dashboard?.cards?.images?.enabled !== false;
-      const teamCode = typeof settings.teamCode === 'string' ? settings.teamCode : '';
+      const enabled = settings.dashboard?.cards?.[cardId]?.enabled !== false;
+      const teamCode = typeof settings[teamCodeKey] === 'string' ? settings[teamCodeKey] : '';
       const password = env('ADMIN_PASSWORD');
       const admin = !!password && safeEqual(request.headers.get('x-admin-password') || '', password);
       const method = request.method;
@@ -264,7 +265,7 @@ export function createImageRequestsHandler({ openStore, readSettings, env, safeE
         const runnerId = crypto.randomUUID();
         const result = await store.imageRequests('runner-pair', { tokenDigest: await hash(runnerToken), runnerId,
           name: text(body.name, 100, 'Computer name') || 'Craftush desktop', now: now() });
-        return json({ runnerToken, runnerId, backendURL: url.origin, apiPath: '/api/image-requests', ...result });
+        return json({ runnerToken, runnerId, backendURL: url.origin, apiPath, ...result });
       }
       if (body.action === 'revoke') return json(await store.imageRequests('runner-revoke', { now: now() }));
       if (body.action === 'status') {

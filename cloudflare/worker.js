@@ -20,6 +20,8 @@ const mcp = createChatGPTMCP(bridge, {
   projectPage: () => (env('PUBLIC_SITE_URL') || 'https://tusharmondal01.github.io/Craftush').replace(/\/+$/, '') + '/chatgpt/',
 });
 const imageRequests = createImageRequestsHandler({ openStore, readSettings, env, safeEqual, json });
+const getImageRequests = createImageRequestsHandler({ openStore, readSettings, env, safeEqual, json,
+  cardId: 'get', teamCodeKey: 'getImagesTeamCode', apiPath: '/api/get-image-requests' });
 const routes = new Map([
   ['/api/documentary-session', narrationSession],
   ['/api/visuals-automation', visualsAutomation],
@@ -28,6 +30,7 @@ const routes = new Map([
   ['/api/documentary', documentary], ['/api/documentary-media', media],
   ['/api/chatgpt-bridge', bridge], ['/api/chatgpt-mcp', mcp],
   ['/api/image-requests', imageRequests],
+  ['/api/get-image-requests', getImageRequests],
   ['/api/batch-image-media', batchImageMedia],
 ]);
 const error = (code, message, status) => json({ errors: [{ code, message }] }, status);
@@ -71,7 +74,7 @@ export default {
     if (!handler && path !== '/api/health') return headersFor(error('NOT_FOUND', 'Unknown Craftush API route.', 404), origin);
     if (request.method === 'OPTIONS') return headersFor(new Response(null, { status: 204 }), origin);
     try {
-      const store = cloudflareStore(environment.CRAFTUSH_DATA);
+      const store = cloudflareStore(environment.CRAFTUSH_DATA, path === '/api/get-image-requests' ? { imageQueueName: 'craftush-v17-get-images' } : undefined);
       const limiter = requestRateLimiter(request, environment);
       return await withRuntime(environment, store, async () => {
         let response;
@@ -84,14 +87,14 @@ export default {
               runwareConfigured: !!activeKey(settings), rateLimiting: publicRateLimits(environment) }, adminConfigured ? 200 : 503);
           }
         } else {
-          if (((path === '/api/admin' && request.method === 'POST') || (path === '/api/image-requests' && request.headers.has('x-admin-password'))) && env('ADMIN_PASSWORD') &&
+          if (((path === '/api/admin' && request.method === 'POST') || (['/api/image-requests', '/api/get-image-requests'].includes(path) && request.headers.has('x-admin-password'))) && env('ADMIN_PASSWORD') &&
               !safeEqual(request.headers.get('x-admin-password') || '', env('ADMIN_PASSWORD'))) {
             const blocked = await limiter.admin();
             if (blocked) return headersFor(blocked, origin);
           }
-          if (path === '/api/image-requests') {
+          if (path === '/api/image-requests' || path === '/api/get-image-requests') {
             const owner = !!env('ADMIN_PASSWORD') && safeEqual(request.headers.get('x-admin-password') || '', env('ADMIN_PASSWORD'));
-            const blocked = await limiter.imageRequests(request.method === 'POST', owner);
+            const blocked = await limiter.imageRequests(request.method === 'POST', owner, path === '/api/get-image-requests' ? 'get' : 'images');
             if (blocked) return headersFor(blocked, origin);
           }
           if(path==='/api/batch-image-media'){const blocked=await limiter.imageRequests(false);if(blocked)return headersFor(blocked,origin);}

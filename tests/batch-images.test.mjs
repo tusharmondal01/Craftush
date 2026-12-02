@@ -99,5 +99,5 @@ test('Documentary Studio 04 and Image Generator 06 panels remain byte-for-byte i
  for(const [id,expected] of [['documentary','434ce8a79a7f2c75ae09a94783341e0cd87818df90d6794f1f92e49fd00c56d4'],['images','1a4fa8a1854efd7da8834b86c1fabdea9a0d7528318cfbb0feabbf2026cf7d92']]){
   const block=html.match(new RegExp('<article class="slide" data-id="'+id+'"[\\s\\S]*?</article>'))?.[0];assert(block);assert.equal(createHash('sha256').update(block).digest('hex'),expected);
  }
- assert(!html.includes('data-id="thumbnail"'));assert(!html.includes('data-id="cursor"'));assert(!html.includes('data-id="batch"'));assert(!html.includes('href="/batch-images/"'));
+ assert(!html.includes('data-id="thumbnail"'));assert(!html.includes('data-id="cursor"'));assert(!html.includes('data-id="batch"'));assert(!html.includes('href="/batch-images/"'));assert(html.includes('data-id="get"'));assert(html.includes('href="/get-images/"'));
 });

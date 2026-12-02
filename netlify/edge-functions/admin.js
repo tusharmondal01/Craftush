@@ -20,6 +20,7 @@ const view = (settings, usage, comfyMeta) => {
       updated: settings.keyUpdated || null,
     },
     teamCode: settings.teamCode || "",
+    getImagesTeamCode: settings.getImagesTeamCode || "",
     textModel: textModel(settings),
     textModelDefault: DEFAULT_TEXT_MODEL,
     textBackup: textBackup(settings),
@@ -105,6 +106,11 @@ export default async (req) => {
 
     case "saveCode":
       settings.teamCode = String(body.code || "").trim().slice(0, 64);
+      await store.setJSON("settings", settings);
+      return reply();
+
+    case "saveGetImagesCode":
+      settings.getImagesTeamCode = String(body.code || "").trim().slice(0, 64);
       await store.setJSON("settings", settings);
       return reply();
 

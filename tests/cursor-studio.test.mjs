@@ -43,7 +43,7 @@ function zipFiles(bytes) {
   return files;
 }
 
-test('dashboard removes Thumbnail, Cursor and Batch Images panels while keeping Documentary fourth and Image Generator sixth', async () => {
+test('dashboard replaces Batch Images with Get Images fifth while keeping Documentary fourth and Image Generator sixth', async () => {
   const html = await readFile(new URL('../public/index.html', import.meta.url), 'utf8');
   const { document, CustomEvent } = parseHTML(html);
   const main = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].find(match => match[2].includes('async function loadConfig'))[2];
@@ -55,14 +55,18 @@ test('dashboard removes Thumbnail, Cursor and Batch Images panels while keeping 
   vm.runInContext(main, context);
   await new Promise(resolve => setImmediate(resolve));
   const slides = [...document.querySelectorAll('#track .slide')];
-  assert.deepEqual(slides.map(slide => slide.dataset.id), ['visuals', 'comfy', 'documentary', 'images']);
-  assert.equal(slides[3].querySelector('.open').getAttribute('href'), '/images/');
+  assert.deepEqual(slides.map(slide => slide.dataset.id), ['visuals', 'comfy', 'documentary', 'get', 'images']);
+  assert.equal(slides[3].querySelector('.open').getAttribute('href'), '/get-images/');
+  assert.equal(slides[4].querySelector('.open').getAttribute('href'), '/images/');
   assert.equal(slides[3].querySelector('.open').hidden, false);
-  assert.equal(slides[3].querySelector('.title').textContent, 'Image Generator');
+  assert.equal(slides[3].querySelector('.title').textContent, 'Get Images');
+  assert.equal(slides[4].querySelector('.title').textContent, 'Image Generator');
   assert.equal(slides[2].querySelector('.tag').textContent, '04 · Runware documentary');
-  assert.equal(slides[3].querySelector('.tag').textContent, '06 · Image Generator');
+  assert.equal(slides[3].querySelector('.tag').textContent, '05 · Get Images');
+  assert.equal(slides[4].querySelector('.tag').textContent, '06 · Image Generator');
   assert(slides[3].querySelector('.motion-stage'));
-  assert.match(document.getElementById('studioHeading').textContent, /Four creative tools/);
+  assert.match(document.getElementById('studioHeading').textContent, /Five creative tools/);
+  assert.equal(oldSettings.available.get, true);
 });
 
 test('the Pages build preserves the recording modules, sample and both ZIP downloads', async () => {
@@ -72,6 +76,7 @@ test('the Pages build preserves the recording modules, sample and both ZIP downl
     const homepage = parseHTML(await readFile(join(directory, 'index.html'), 'utf8')).document;
     assert.equal(homepage.querySelector('[data-id="cursor"]'), null);
     assert.equal(homepage.querySelector('[data-id="batch"]'), null);
+    assert.equal(homepage.querySelector('[data-id="get"] .open').getAttribute('href'), '/Craftush/get-images/');
     assert.equal(homepage.querySelector('[data-id="images"] .open').getAttribute('href'), '/Craftush/images/');
     const page = parseHTML(await readFile(join(directory, 'cursor/index.html'), 'utf8')).document;
     assert.equal(page.querySelector('a.brand').getAttribute('href'), '/Craftush/');

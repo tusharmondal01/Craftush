@@ -453,9 +453,12 @@ export class CraftushStorage {
   }
 }
 
-export function cloudflareStore(namespace) {
+export function cloudflareStore(namespace, { imageQueueName = 'craftush-v17' } = {}) {
   if (!namespace?.idFromName || !namespace?.get) throw new Error('Private storage is not bound');
   const object = namespace.get(namespace.idFromName('craftush-v17'));
+  // Queue instances isolate requests, pairings and attempt receipts while
+  // settings and existing tools continue using the original private object.
+  const queueObject = imageQueueName === 'craftush-v17' ? object : namespace.get(namespace.idFromName(imageQueueName));
   const address = key => 'https://private-storage.invalid/?key=' + encodeURIComponent(String(key));
   async function getText(key) {
     const response = await object.fetch(new Request(address(key)));
@@ -470,7 +473,7 @@ export function cloudflareStore(namespace) {
     if (!response.ok) throw new Error('Private storage write failed');
   }
   async function imageRequests(operation, payload) {
-    const response = await object.fetch(new Request('https://private-storage.invalid/image-requests', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ operation, payload }) }));
+    const response = await queueObject.fetch(new Request('https://private-storage.invalid/image-requests', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ operation, payload }) }));
     const data = await response.json();
     if (!response.ok) throw Object.assign(new Error(data.error?.message || 'Image request storage failed.'), { status: response.status, code: data.error?.code || 'QUEUE_STORAGE_ERROR' });
     return data;
@@ -491,7 +494,7 @@ export function cloudflareStore(namespace) {
       const data=await response.json();if(!response.ok)throw Object.assign(new Error(data.error||'Automation storage failed.'),{status:response.status});return data;
     },
     async imageRequestAsset(id, assetId) {
-      const response = await object.fetch(new Request('https://private-storage.invalid/image-request-asset?id=' + encodeURIComponent(id) + '&assetId=' + encodeURIComponent(assetId)));
+      const response = await queueObject.fetch(new Request('https://private-storage.invalid/image-request-asset?id=' + encodeURIComponent(id) + '&assetId=' + encodeURIComponent(assetId)));
       if (!response.ok) {
         const data = await response.json();
         throw Object.assign(new Error(data.error?.message || 'The saved image could not be read.'), { status: response.status, code: data.error?.code || 'ASSET_UNAVAILABLE' });

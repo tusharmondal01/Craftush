@@ -158,7 +158,7 @@
 <!-- Panel -->
 <section hidden="" id="panel">
 <h1>Control <span style="color:var(--dim)">room.</span></h1>
-<p class="lede">Manage models, access and usage for your <a href="/">Craftush studio</a>.</p><nav aria-label="Admin sections" class="admin-nav"><a href="#admin-keys">API key</a><a href="#admin-models">Models</a><a href="#admin-visuals-automation">Visuals automation</a><a href="#admin-usage">Usage</a><a href="#admin-access">Team access</a><a href="#admin-cards">Tools</a><a href="#admin-workflow">Video workflow</a></nav>
+<p class="lede">Manage models, access and usage for your <a href="/">Craftush studio</a>.</p><nav aria-label="Admin sections" class="admin-nav"><a href="#admin-keys">API key</a><a href="#admin-models">Models</a><a href="#admin-visuals-automation">Visuals automation</a><a href="#admin-usage">Usage</a><a href="#admin-access">Team access</a><a href="#admin-get-images-access">Get Images access</a><a href="#admin-cards">Tools</a><a href="#admin-workflow">Video workflow</a></nav>
 <div class="card" id="admin-keys">
 <h2>Runware API key <span class="pill" id="keyPill">…</span></h2>
 <p class="help">Saved on the server and used for generation. Your team never needs to enter the API key. A new key is checked with Runware before saving.</p>
@@ -181,6 +181,15 @@
 </label>
 <div class="row"><button class="primary" id="saveCode">Save code</button></div>
 <p aria-live="polite" class="status" id="codeStatus"></p>
+</div>
+<div class="card" id="admin-get-images-access">
+<h2>Get Images access code <span class="pill" id="getImagesCodePill">…</span></h2>
+<p class="help">Share this separate code only with the people you invite to <a href="/get-images/">Get Images</a>. It does not change access to Image Generator or the other tools. Leave it empty to pause new Get Images submissions.</p>
+<label class="field">Get Images code
+        <input autocomplete="off" id="getImagesCode" maxlength="64" placeholder="Choose a private code for your invited team" type="password"/>
+</label>
+<div class="row"><button class="primary" id="saveGetImagesCode">Save Get Images code</button></div>
+<p aria-live="polite" class="status" id="getImagesCodeStatus"></p>
 </div>
 <div class="card" id="admin-models">
 <h2>Text models <span class="pill on" id="textPill">AI</span></h2>
@@ -300,6 +309,9 @@ function render(v){
   $('#code').value = v.teamCode;
   $('#codePill').textContent = v.teamCode ? 'Required' : 'Off';
   $('#codePill').className = 'pill ' + (v.teamCode ? 'on' : '');
+  $('#getImagesCode').value = v.getImagesTeamCode || '';
+  $('#getImagesCodePill').textContent = v.getImagesTeamCode ? 'Required' : 'Not set';
+  $('#getImagesCodePill').className = 'pill ' + (v.getImagesTeamCode ? 'on' : '');
   const u = v.usage || {};
   $('#uImages').textContent = (u.images || 0).toLocaleString();
   $('#uPrompts').textContent = (u.prompts || 0).toLocaleString();
@@ -318,6 +330,7 @@ function signOut(msg){
   PW = ''; try { sessionStorage.removeItem('craftush-admin'); } catch {}
   $('#panel').hidden = true; $('#signOut').hidden = true; $('#loginView').hidden = false;
   $('#pw').value = ''; $('#pw').focus();
+  $('#getImagesCode').value = '';
   setStatus('#loginStatus', msg || '');
 }
 async function guarded(id, fn){
@@ -358,6 +371,15 @@ $('#saveCode').addEventListener('click', () => guarded('#codeStatus', async () =
   const code = $('#code').value.trim();
   render(await call('saveCode', { code }));
   setStatus('#codeStatus', code ? 'Saved. Share this code with your team.' : 'Code removed. Anyone with the link can generate images.', 'ok');
+}));
+$('#saveGetImagesCode').addEventListener('click', () => guarded('#getImagesCodeStatus', async () => {
+  const code = $('#getImagesCode').value.trim();
+  $('#saveGetImagesCode').disabled = true;
+  setStatus('#getImagesCodeStatus', 'Saving Get Images access…');
+  try {
+    render(await call('saveGetImagesCode', { code }));
+    setStatus('#getImagesCodeStatus', code ? 'Saved. Share this code only with your Get Images team.' : 'Get Images requests are paused until you set a code. Other tools are unchanged.', 'ok');
+  } finally { $('#saveGetImagesCode').disabled = false; }
 }));
 $('#refresh').addEventListener('click', () => guarded('#usageStatus', async () => { render(await call('get')); setStatus('#usageStatus', 'Updated.', 'ok'); }));
 $('#resetUsage').addEventListener('click', () => guarded('#usageStatus', async () => {
@@ -411,15 +433,15 @@ $('#textResults').addEventListener('click', e => { const b = e.target.closest('b
 // ---------- dashboard ----------
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kb = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
-const TOOL_LINKS = { thumbnail: '/thumbnail', visuals: '/visuals/', comfy: '/comfy/', documentary: '/documentary/', images: '/images/', batch: '/batch-images/' };
-const TOOL_NAMES = { visuals: '02 · Stunning Visuals', comfy: '03 · Idea to Video', documentary: '04 · Documentary Studio', batch: '05 · Batch Images', images: '06 · Image Generator' };
+const TOOL_LINKS = { thumbnail: '/thumbnail', visuals: '/visuals/', comfy: '/comfy/', documentary: '/documentary/', images: '/images/', batch: '/batch-images/', get: '/get-images/' };
+const TOOL_NAMES = { visuals: '02 · Stunning Visuals', comfy: '03 · Idea to Video', documentary: '04 · Documentary Studio', get: '05 · Get Images', images: '06 · Image Generator' };
 let lastView = null;
 
 function renderDashboard(v){
   lastView = v;
   const d = v.dashboard;
   $('#cardRows').innerHTML = Object.keys(TOOL_NAMES).map(id => {
-    const c = d.cards[id] || { title: "Documentary Studio", desc: "Create a cinematic documentary with Runware.", enabled: true };
+    const c = d.cards[id] || (id === 'get' ? { title: 'Get Images', desc: 'Upload a TXT file or paste image prompts. The owner generates your project images in chat.', enabled: true } : { title: "Documentary Studio", desc: "Create a cinematic documentary with Runware.", enabled: true });
     return `<div class="toolrow" data-id="${id}">
       <span class="name">${TOOL_NAMES[id]} <a href="${TOOL_LINKS[id]}" target="_blank" rel="noopener">Open ↗</a></span>
       <label class="field">Title<input type="text" class="ct" maxlength="60" value="${esc(c.title)}"></label>

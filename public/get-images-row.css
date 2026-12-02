@@ -1,0 +1,13 @@
+[data-id="get"] .tag::before{content:"05"}
+.get-images-preview{display:grid;grid-template-columns:minmax(58px,.8fr) minmax(75px,1.25fr) minmax(75px,1fr);align-items:center;gap:14px;padding:15px 12px}
+.get-prompt-file{padding:15px 11px 17px;border:1px solid #e6d5c5;border-radius:9px;background:#fffaf2;box-shadow:0 8px 16px #8b624310;transform:rotate(-5deg);color:#a86751}
+.get-prompt-file>span,.get-prompt-queue>span,.get-prompt-result>span{display:block;font:8px/1.5 var(--font);letter-spacing:.08em}
+.get-prompt-file strong{display:block;margin:12px 0;font:600 25px var(--mono);letter-spacing:-.06em}
+.get-prompt-file>i{display:block;height:3px;margin-top:6px;border-radius:3px;background:#e6cabb}.get-prompt-file>i:last-child{width:65%}
+.get-prompt-queue{position:relative;color:#967d67}.get-prompt-queue>span{font-size:7px;letter-spacing:.05em;margin-bottom:10px;white-space:nowrap}
+.get-prompt-queue>div{display:flex;align-items:center;gap:8px;margin:6px 0;padding:7px;border:1px solid #e7d7c6;border-radius:5px;background:#fff9ef;animation:getQueueGlow 6s ease-in-out infinite}.get-prompt-queue>div:nth-of-type(2){animation-delay:-4s}.get-prompt-queue>div:nth-of-type(3){animation-delay:-2s}
+.get-prompt-queue b{font:9px var(--mono);color:var(--accent)}.get-prompt-queue i{height:3px;flex:1;max-width:75%;border-radius:3px;background:#dfc4af}.get-prompt-queue em{display:block;margin-top:10px;font:8px var(--font);font-style:normal;color:#a26750}
+.get-prompt-result{padding:5px;border:1px solid #fffaf2;border-radius:10px;background:#fffaf2;box-shadow:0 8px 17px #745c3d18;transform:rotate(4deg)}.get-prompt-result svg{display:block;width:100%;height:auto;border-radius:6px}.get-prompt-result>span{margin:7px 0 3px;text-align:center;color:#8a735e;font-size:6px;letter-spacing:.04em}
+@keyframes getQueueGlow{35%{border-color:#d18e72;background:#fbecdf}}
+@media(max-width:1100px){.get-images-preview{gap:8px;padding-inline:4px}.get-prompt-file{padding:12px 8px}.get-prompt-file strong{font-size:22px}.get-prompt-file>span{font-size:6px}.get-prompt-queue>span{font-size:6px}.get-prompt-queue>div{gap:5px;padding:6px}}
+@media(prefers-reduced-motion:reduce){.get-prompt-queue>div{animation:none}}

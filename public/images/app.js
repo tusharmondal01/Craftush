@@ -5,6 +5,9 @@
   const LIMIT = 50;
   const MAX_BYTES = 5 * 1024 * 1024;
   const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+  const GET_IMAGES = document.body.dataset.requestApi === '/api/get-image-requests';
+  const API_PATH = GET_IMAGES ? '/api/get-image-requests' : '/api/image-requests';
+  const TOOL_NAME = GET_IMAGES ? 'Get Images' : 'Image Generator';
   const STATUS_LABELS = { queued: 'Queued', in_progress: 'Generating', completed: 'Completed', needs_attention: 'Needs attention', cancelled: 'Cancelled' };
   let credential = '';
   let role = 'team';
@@ -49,6 +52,13 @@
     return credential ? { [role === 'owner' ? 'X-Admin-Password' : 'X-Team-Code']: credential } : {};
   }
 
+  function fetchRequest(query, options) {
+    if (GET_IMAGES) return typeof window.craftushAPI === 'function'
+      ? window.craftushAPI(API_PATH + query, options)
+      : fetch('/api/get-image-requests' + query, options);
+    return fetch('/api/image-requests' + query, options);
+  }
+
   async function request(action, payload, parameters = {}) {
     const query = payload ? '' : '?' + new URLSearchParams({ action, ...parameters });
     const options = { cache: 'no-store', redirect: 'error', credentials: 'omit', headers: headers(), signal: AbortSignal.timeout(payload ? 90000 : 20000) };
@@ -58,7 +68,7 @@
       options.body = JSON.stringify({ action, ...payload });
     }
     let response;
-    try { response = await fetch('/api/image-requests' + query, options); }
+    try { response = await fetchRequest(query, options); }
     catch { throw new Error(payload ? 'The connection ended before the save was confirmed.' : 'The shared queue could not be reached. Check the backend connection and try again.'); }
     let data;
     try { data = await response.json(); }
@@ -79,7 +89,7 @@
     $('credentialHelp').textContent = owner ? 'Use your existing Craftush admin password. It stays in memory until you leave or lock this page.' : 'Ask your studio owner for the code. It stays in memory until you leave or lock this page.';
     $('credential').value = '';
     $('accessButton').disabled = !connected || (!owner && (!metadata?.enabled || !metadata?.teamConfigured));
-    if (clearMessage) message('accessMessage', !owner && connected && !metadata?.teamConfigured ? 'The owner must configure a team access code before the team can join.' : !owner && connected && !metadata?.enabled ? 'The Image Generator is currently turned off by the owner.' : '');
+    if (clearMessage) message('accessMessage', !owner && connected && !metadata?.teamConfigured ? 'The owner must configure a team access code before the team can join.' : !owner && connected && !metadata?.enabled ? 'The ' + TOOL_NAME + ' is currently turned off by the owner.' : '');
   }
 
   async function connect() {
@@ -87,7 +97,7 @@
       metadata = await request('meta');
       if (typeof metadata.teamConfigured !== 'boolean') throw new Error('The image request backend is not deployed at this address yet.');
       connected = true;
-      $('connectionNotice').textContent = !metadata.enabled ? 'The Image Generator is turned off. The owner can still open the archive.' : metadata.teamConfigured ? 'Ready for thumbnail requests.' + checkTiming() + ' Images are generated one by one and saved in a folder for the owner in chat.' : 'The owner must set a team access code in Admin to enable requests.';
+      $('connectionNotice').textContent = !metadata.enabled ? 'The ' + TOOL_NAME + ' is turned off. The owner can still open the archive.' : metadata.teamConfigured ? (GET_IMAGES ? 'Ready for image prompts.' : 'Ready for thumbnail requests.') + checkTiming() + ' Images are generated one by one and saved in a folder for the owner in chat.' : 'The owner must set a team access code in Admin to enable requests.';
       renderGenerator();
     } catch (error) {
       connected = false;
@@ -152,6 +162,7 @@
     $('queueList').replaceChildren();
     $('workspace').hidden = true;
     $('accessSection').hidden = false;
+    if (GET_IMAGES) window.craftushGetImagePrompts?.reset();
     updateAccess();
     $('credential').focus();
   });
@@ -162,10 +173,10 @@
     const attention = Number(generator.needsAttention || 0);
     const manual = manualChecks();
     const generating = online && generator.state === 'busy';
-    $('generatorHeading').textContent = manual ? 'Thumbnail generator' : 'Background generator';
+    $('generatorHeading').textContent = manual ? (GET_IMAGES ? 'Get Images generator' : 'Thumbnail generator') : 'Background generator';
     $('generatorBadge').className = 'status-badge ' + (attention ? 'needs_attention' : online && (!manual || generating) ? 'completed' : 'queued');
     $('generatorBadge').textContent = attention ? 'Needs attention' : !generator.paired ? 'Not connected' : manual ? generating ? 'Generating' : 'Manual checks' : online ? 'Online' : 'Offline';
-    $('generatorStatus').textContent = !generator.paired ? 'The owner needs to connect the generator computer once.' : attention ? 'A thumbnail request needs the owner’s review before generation can continue.' : generating ? 'Your generator is creating images one by one. The finished folder goes to the owner in chat.' : manual ? 'Requests wait until the owner starts a manual check in chat. Checking every five minutes is off.' : !online ? 'The generator is offline. Requests stay queued until the generator computer and Codex are running.' : 'Generator online. Requests are generated one by one and saved for the owner in chat.';
+    $('generatorStatus').textContent = !generator.paired ? 'The owner needs to connect the generator computer once.' : attention ? (GET_IMAGES ? 'An image request needs the owner’s review before generation can continue.' : 'A thumbnail request needs the owner’s review before generation can continue.') : generating ? 'Your generator is creating images one by one. The finished folder goes to the owner in chat.' : manual ? 'Requests wait until the owner starts a manual check in chat. Checking every five minutes is off.' : !online ? 'The generator is offline. Requests stay queued until the generator computer and Codex are running.' : 'Generator online. Requests are generated one by one and saved for the owner in chat.';
     $('generatorHeartbeat').textContent = generator.lastSeenAt ? (manual ? 'Last checked: ' : 'Last connected: ') + date(generator.lastSeenAt) + (role === 'owner' && !manual ? '. This archive updates automatically.' : '.') : manual ? 'No owner check has connected this generator yet.' : 'Waiting for the first connection from your generator computer.';
     if (role === 'owner') $('pairGenerator').textContent = pairingConfig ? 'Replace connection file' : generator.paired ? 'Create replacement connection file' : 'Create connection file';
   }
@@ -213,8 +224,8 @@
     $('pairGenerator').disabled = true;
     message('pairingMessage', 'Creating your generator connection…');
     try {
-      const data = await request('pair', { name: 'Craftush desktop' });
-      if (!/^ir_[a-f0-9]{64}$/.test(data.runnerToken || '') || !data.runnerId || data.apiPath !== '/api/image-requests') throw new Error('The backend did not return a valid generator connection.');
+      const data = await request('pair', { name: GET_IMAGES ? 'Get Images desktop' : 'Craftush desktop' });
+      if (!/^ir_[a-f0-9]{64}$/.test(data.runnerToken || '') || !data.runnerId || data.apiPath !== API_PATH) throw new Error('The backend did not return a valid generator connection.');
       const backend = new URL(data.backendURL);
       if ((backend.protocol !== 'https:' && !(backend.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(backend.hostname))) || backend.username || backend.password || backend.pathname !== '/' || backend.search || backend.hash) throw new Error('The backend returned an invalid generator address.');
       pairingConfig = { version: 1, backendURL: backend.origin, apiPath: data.apiPath, runnerId: data.runnerId, runnerToken: data.runnerToken };
@@ -227,7 +238,7 @@
     finally { pairingBusy = false; $('pairGenerator').disabled = false; }
   });
   $('downloadPairing').addEventListener('click', () => {
-    if (role === 'owner' && pairingConfig) downloadText(JSON.stringify(pairingConfig, null, 2), 'craftush-generator-connection.json', 'application/json');
+    if (role === 'owner' && pairingConfig) downloadText(JSON.stringify(pairingConfig, null, 2), GET_IMAGES ? 'craftush-get-images-generator-connection.json' : 'craftush-generator-connection.json', 'application/json');
   });
 
   function batchTitles() { return $('batchTitles').value.split(/\r?\n/).map(line => line.trim()).filter(Boolean); }
@@ -279,6 +290,7 @@
   function filename(value) { return (String(value).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 100) || 'image'); }
   function lockSubmissionForm(locked) {
     $('requestForm').querySelectorAll('input,textarea,fieldset,#clearReference,#submitRequest').forEach(control => { control.disabled = locked; });
+    if (GET_IMAGES) window.craftushGetImagePrompts?.setLocked(locked);
   }
   function updatePending(messageText) {
     $('pendingSubmission').hidden = !pendingSubmission;
@@ -292,9 +304,14 @@
     if (submissionBusy || pendingSubmission || statusBusy) return;
     const name = $('requesterName').value.trim();
     const title = $('projectTitle').value.trim();
-    const prompt = $('imagePrompt').value.trim();
-    const titles = batchMode() ? batchTitles() : [$('singleTitle').value.trim() || title];
-    if (!name || !title || !prompt || !titles.length) return message('requestMessage', 'Add your name, project name, image prompt and at least one title.', 'error');
+    let importedItems = null;
+    if (GET_IMAGES) {
+      try { importedItems = window.craftushGetImagePrompts?.getItems(); if (!importedItems?.length) throw new Error('Preview your prompts before submitting.'); }
+      catch (error) { return message('requestMessage', error.message, 'error'); }
+    }
+    const prompt = importedItems ? '' : $('imagePrompt').value.trim();
+    const titles = importedItems ? importedItems.map(item => item.title) : batchMode() ? batchTitles() : [$('singleTitle').value.trim() || title];
+    if (!name || !title || (!importedItems && !prompt) || !titles.length) return message('requestMessage', GET_IMAGES ? 'Add your name and project name, then preview your image prompts.' : 'Add your name, project name, image prompt and at least one title.', 'error');
     if (titles.length > 200 || titles.some(itemTitle => itemTitle.length > 160)) return message('requestMessage', 'Use up to 200 titles, each no longer than 160 characters.', 'error');
     const width = Number($('imageWidth').value), height = Number($('imageHeight').value);
     if (![width, height].every(value => Number.isInteger(value) && value >= 64 && value <= 8192)) return message('requestMessage', 'Choose whole-number dimensions between 64 and 8192 pixels.', 'error');
@@ -302,7 +319,7 @@
     lockSubmissionForm(true);
     message('requestMessage', 'Preparing your request…');
     try {
-      const payload = { submissionId: crypto.randomUUID(), name, title, styleNotes: $('styleNotes').value.trim(), width, height, items: titles.map((itemTitle, index) => ({ title: itemTitle, prompt, filename: String(index + 1).padStart(3, '0') + '-' + filename(itemTitle) + '.png' })) };
+      const payload = { submissionId: crypto.randomUUID(), name, title, styleNotes: $('styleNotes').value.trim(), width, height, items: titles.map((itemTitle, index) => ({ title: itemTitle, prompt: importedItems ? importedItems[index].prompt : prompt, filename: String(index + 1).padStart(3, '0') + '-' + filename(itemTitle) + '.png' })) };
       if (new TextEncoder().encode(JSON.stringify(payload)).length > 1024 * 1024) throw new Error('This batch brief is too large. Shorten the shared prompt or divide the titles into smaller batches.');
       const file = $('referenceFile').files[0];
       if (file) { validateImage(file); payload.reference = { name: file.name, mime: file.type, base64: await fileBase64(file) }; }
@@ -330,6 +347,7 @@
       const name = $('requesterName').value;
       pendingSubmission = null;
       $('requestForm').reset();
+      if (GET_IMAGES) window.craftushGetImagePrompts?.reset();
       $('requesterName').value = name;
       $('batchFields').hidden = true;
       $('singleFields').hidden = false;
@@ -583,7 +601,7 @@
 
   async function fetchAsset(batch, asset) {
     const query = '?' + new URLSearchParams({ action: 'asset', id: batch.id, assetId: asset.assetId });
-    const response = await fetch('/api/image-requests' + query, { headers: headers(), credentials: 'omit', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(30000) });
+    const response = await fetchRequest(query, { headers: headers(), credentials: 'omit', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(30000) });
     if (!response.ok) throw new Error('Image unavailable. Try loading it again.');
     const blob = await response.blob();
     if (!IMAGE_TYPES.has(blob.type)) throw new Error('The server did not return a supported image.');
