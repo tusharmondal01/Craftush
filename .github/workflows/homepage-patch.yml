@@ -1,0 +1,163 @@
+name: Publish reviewed Craftush homepage patch
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/homepage-patch.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: craftush-github-pages
+  cancel-in-progress: false
+
+jobs:
+  verify-homepage-patch:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    env:
+      PAGES_BASE_PATH: /Craftush
+      PAGES_API_BASE: https://craftush.tushar-mondal.workers.dev
+    steps:
+      - name: Check out reviewed homepage change
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          ref: 046f12a35b61b28591cf658bb0af09fd980d4fa8
+          path: candidate
+          fetch-depth: 2
+      - name: Check out the currently published source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          ref: a85447c92a53999cf5622bd6f6829214c47fbbe0
+          path: baseline
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: candidate/package-lock.json
+      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b
+      - name: Build and test reviewed source
+        working-directory: candidate
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+          npm test
+          node scripts/build-github-pages.mjs
+      - name: Reproduce the currently published release
+        working-directory: baseline
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+          node scripts/build-github-pages.mjs
+      - name: Verify exact homepage patch and unchanged published files
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { execFileSync } from 'node:child_process';
+          import { readdir, readFile } from 'node:fs/promises';
+          import { join } from 'node:path';
+          import { createHash } from 'node:crypto';
+          
+          const candidate = 'candidate';
+          const baseline = 'baseline';
+          const candidateSHA = '046f12a35b61b28591cf658bb0af09fd980d4fa8';
+          const baselineSHA = 'a85447c92a53999cf5622bd6f6829214c47fbbe0';
+          const backend = 'https://craftush.tushar-mondal.workers.dev';
+          const site = 'https://tusharmondal01.github.io/Craftush/';
+          const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8' }).trim();
+          assert.equal(git(candidate, 'rev-parse', 'HEAD'), candidateSHA);
+          assert.equal(git(baseline, 'rev-parse', 'HEAD'), baselineSHA);
+          
+          const hashes = {
+            'public/index.html': 'f0dd6a13690625c2ca0a4e0b648708a80d43a21f3aadf5978ef2372f01c0d12e',
+            'tests/batch-images.test.mjs': 'e778fc10a46ebe3222f9c6b1eb416ffae5fbfc8cc3133883addb23f08f36c5fc',
+            'tests/cursor-studio.test.mjs': '8b07744c7cff27c9d6f6d03396e1f4a2f3c31404616e2a6cb0f8f0bf811d96ce',
+          };
+          assert.deepEqual(git(candidate, 'diff', '--name-only', baselineSHA, candidateSHA).split('\n').sort(), Object.keys(hashes).sort());
+          for (const [path, hash] of Object.entries(hashes)) {
+            assert.equal(createHash('sha256').update(await readFile(join(candidate, path))).digest('hex'), hash, path);
+          }
+          
+          function removeReviewedCard(html) {
+            const card = /<article class="slide" data-id="batch"[^>]*>[\s\S]*?<\/article>\n/g;
+            assert.equal([...html.matchAll(card)].length, 1);
+            const footer = /<a href="(?:\/Craftush)?\/batch-images\/" data-tool-link="batch">Batch Images<\/a>/g;
+            assert.equal([...html.matchAll(footer)].length, 1);
+            for (const text of ['Five creative tools.', 'Five ways to bring your ideas to life.']) assert.equal(html.split(text).length, 2);
+            return html.replace(card, '').replace(footer, '')
+              .replace('Five creative tools.', 'Four creative tools.')
+              .replace('Five ways to bring your ideas to life.', 'Four ways to bring your ideas to life.');
+          }
+          
+          assert.equal(await readFile(join(candidate, 'public/index.html'), 'utf8'), removeReviewedCard(await readFile(join(baseline, 'public/index.html'), 'utf8')));
+          
+          async function files(root, prefix = '') {
+            const result = [];
+            for (const item of await readdir(join(root, prefix), { withFileTypes: true })) {
+              const path = prefix ? prefix + '/' + item.name : item.name;
+              if (item.isDirectory()) result.push(...await files(root, path));
+              else { assert(item.isFile(), 'Unexpected non-file: ' + path); result.push(path); }
+            }
+            return result.sort();
+          }
+          
+          const oldOutput = join(baseline, 'dist-pages');
+          const newOutput = join(candidate, 'dist-pages');
+          const names = await files(oldOutput);
+          assert.deepEqual(await files(newOutput), names, 'Published file inventory changed');
+          for (const path of names) {
+            const oldBytes = await readFile(join(oldOutput, path));
+            const newBytes = await readFile(join(newOutput, path));
+            if (path === 'index.html') assert.equal(newBytes.toString(), removeReviewedCard(oldBytes.toString()));
+            else assert(oldBytes.equals(newBytes), 'Unexpected published change: ' + path);
+          }
+          
+          const headers = { Origin: 'https://tusharmondal01.github.io', 'Cache-Control': 'no-cache' };
+          async function request(url) {
+            const response = await fetch(url, { headers, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(30000) });
+            assert.equal(response.status, 200, url + ' status');
+            return response;
+          }
+          const healthResponse = await request(backend + '/api/health');
+          const health = await healthResponse.json();
+          assert.equal(health.ok, true);
+          assert.equal(health.version, '17');
+          assert.equal(health.adminConfigured, true);
+          assert.equal(health.storage, 'connected');
+          assert.equal(health.rateLimiting?.enabled, true);
+          assert.equal(healthResponse.headers.get('access-control-allow-origin'), 'https://tusharmondal01.github.io');
+          
+          const currentHomepage = await (await request(site)).text();
+          const oldHomepage = await readFile(join(oldOutput, 'index.html'), 'utf8');
+          const newHomepage = await readFile(join(newOutput, 'index.html'), 'utf8');
+          assert(currentHomepage === oldHomepage || currentHomepage === newHomepage, 'The live homepage changed outside this reviewed patch');
+          for (const path of ['hosting.json', 'github-pages-runtime.js', 'visuals/index.html', 'comfy/index.html', 'documentary/index.html', 'images/index.html', 'batch-images/index.html', 'batch-images/core.js', 'admin/index.html']) {
+            const liveBytes = Buffer.from(await (await request(site + path)).arrayBuffer());
+            assert(liveBytes.equals(await readFile(join(oldOutput, path))), 'Live release differs from the pinned baseline: ' + path);
+          }
+          console.log('Verified fixed source commits and exact reviewed edits.');
+          console.log('Verified ' + names.length + ' published files: only index.html changes.');
+          console.log('Verified live baseline, unchanged tools/runtime, storage, admin, rate limiting and GitHub CORS.');
+          NODE
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b
+        with:
+          path: candidate/dist-pages
+
+  deploy-homepage-patch:
+    needs: verify-homepage-patch
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: https://tusharmondal01.github.io/Craftush/
+    steps:
+      - name: Publish verified homepage patch
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
