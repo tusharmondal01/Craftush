@@ -19,9 +19,6 @@ jobs:
     permissions:
       contents: read
       pages: read
-    env:
-      PAGES_BASE_PATH: /Craftush
-      PAGES_API_BASE: https://craftush.tushar-mondal.workers.dev
     steps:
       - name: Check out reviewed homepage change
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -48,13 +45,13 @@ jobs:
           npm ci --ignore-scripts
           npm run build
           npm test
-          node scripts/build-github-pages.mjs
+          PAGES_BASE_PATH=/Craftush PAGES_API_BASE=https://craftush.tushar-mondal.workers.dev node scripts/build-github-pages.mjs
       - name: Reproduce the currently published release
         working-directory: baseline
         run: |
           npm ci --ignore-scripts
           npm run build
-          node scripts/build-github-pages.mjs
+          PAGES_BASE_PATH=/Craftush PAGES_API_BASE=https://craftush.tushar-mondal.workers.dev node scripts/build-github-pages.mjs
       - name: Verify exact homepage patch and unchanged published files
         run: |
           node --input-type=module <<'NODE'
