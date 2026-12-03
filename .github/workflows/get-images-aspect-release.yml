@@ -66,7 +66,7 @@ jobs:
           for(const file of ['package.json','package-lock.json','scripts/verify-cloudflare-backend.mjs','cloudflare/storage.js'])assert((await readFile(join('candidate',file))).equals(await readFile(join('baseline',file))),file+' unexpectedly changed');
           const hashes={"get-images/app.js":"269e697cff7fbaaf3d521cf94a56d4cc86a485006a45194c6067705bb6e7c136","get-images/index.html":"c6b4dda84fe063b3368b68c234b57fcd66db4daedb248d199910d3d4dfbbf675","get-images/style.css":"1711e9a7e863004b973cb06fafd4b13921f2b6e2ed3aa50c947e3fd37da554e9","images/app.js":"b11dbfbe4bad0d5101dd73758e263dd3a36e2f1d9492739c94b27de316f0905c"};
           const expected=Object.keys(hashes).sort();
-          assert.deepEqual(git('candidate','diff','--name-only',baseline,sha,'--','public').split('\n').sort(),expected);
+          assert.deepEqual(git('candidate','diff','--name-only',baseline,sha,'--','public').split('\n').sort(),expected.map(file=>'public/'+file).sort());
           for(const [file,hash]of Object.entries(hashes))assert.equal(createHash('sha256').update(await readFile(join('candidate','public',file))).digest('hex'),hash,file);
           async function files(root,prefix=''){const result=[];for(const item of await readdir(join(root,prefix),{withFileTypes:true})){const file=prefix?prefix+'/'+item.name:item.name;if(item.isDirectory())result.push(...await files(root,file));else{assert(item.isFile());result.push(file);}}return result.sort();}
           const oldRoot='baseline/dist-pages',newRoot='candidate/dist-pages';
