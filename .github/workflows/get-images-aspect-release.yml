@@ -1,0 +1,109 @@
+name: Publish per-prompt Get Images ratios
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/get-images-aspect-release.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: craftush-github-pages
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          ref: 60910ce8f4827429984016b27fd44eafe8881ce2
+          path: candidate
+          fetch-depth: 2
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          ref: fa8a2ce25490703ee10f863430c9b6009b50fc98
+          path: baseline
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: candidate/package-lock.json
+      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b
+      - name: Build and test reviewed source
+        working-directory: candidate
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+          npm test
+          PAGES_BASE_PATH=/Craftush PAGES_API_BASE=https://craftush.tushar-mondal.workers.dev node scripts/build-github-pages.mjs
+      - name: Reproduce published baseline
+        working-directory: baseline
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+          PAGES_BASE_PATH=/Craftush PAGES_API_BASE=https://craftush.tushar-mondal.workers.dev node scripts/build-github-pages.mjs
+      - name: Verify exact Get Images change and preserved website
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {execFileSync} from 'node:child_process';
+          import {readFile,readdir} from 'node:fs/promises';
+          import {join} from 'node:path';
+          import {createHash} from 'node:crypto';
+          const sha='60910ce8f4827429984016b27fd44eafe8881ce2', baseline='fa8a2ce25490703ee10f863430c9b6009b50fc98';
+          const git=(dir,...args)=>execFileSync('git',['-C',dir,...args],{encoding:'utf8'}).trim();
+          assert.equal(git('candidate','rev-parse','HEAD'),sha);
+          assert.equal(git('candidate','rev-parse','HEAD^'),baseline);
+          assert.equal(git('baseline','rev-parse','HEAD'),baseline);
+          for(const file of ['package.json','package-lock.json','scripts/verify-cloudflare-backend.mjs','cloudflare/storage.js'])assert((await readFile(join('candidate',file))).equals(await readFile(join('baseline',file))),file+' unexpectedly changed');
+          const hashes={"get-images/app.js":"269e697cff7fbaaf3d521cf94a56d4cc86a485006a45194c6067705bb6e7c136","get-images/index.html":"c6b4dda84fe063b3368b68c234b57fcd66db4daedb248d199910d3d4dfbbf675","get-images/style.css":"1711e9a7e863004b973cb06fafd4b13921f2b6e2ed3aa50c947e3fd37da554e9","images/app.js":"b11dbfbe4bad0d5101dd73758e263dd3a36e2f1d9492739c94b27de316f0905c"};
+          const expected=Object.keys(hashes).sort();
+          assert.deepEqual(git('candidate','diff','--name-only',baseline,sha,'--','public').split('\n').sort(),expected);
+          for(const [file,hash]of Object.entries(hashes))assert.equal(createHash('sha256').update(await readFile(join('candidate','public',file))).digest('hex'),hash,file);
+          async function files(root,prefix=''){const result=[];for(const item of await readdir(join(root,prefix),{withFileTypes:true})){const file=prefix?prefix+'/'+item.name:item.name;if(item.isDirectory())result.push(...await files(root,file));else{assert(item.isFile());result.push(file);}}return result.sort();}
+          const oldRoot='baseline/dist-pages',newRoot='candidate/dist-pages';
+          const oldFiles=await files(oldRoot),newFiles=await files(newRoot);
+          assert.deepEqual(newFiles,oldFiles,'No published assets may be added or removed');
+          const changed=[];for(const file of oldFiles)if(!(await readFile(join(oldRoot,file))).equals(await readFile(join(newRoot,file))))changed.push(file);
+          assert.deepEqual(changed.sort(),expected,'Only reviewed Get assets and its gated shared client may change');
+          const page=await readFile(join(newRoot,'get-images/index.html'),'utf8');
+          assert(!/id="image(?:Width|Height)"/.test(page));
+          assert.match(page,/Each image follows the aspect ratio written in its own prompt/);
+          assert.match(page,/20261203-prompt-aspect/);
+          const shared=await readFile(join(newRoot,'images/app.js'),'utf8');
+          assert.match(shared,/GET_IMAGES \? \{ aspectPolicy: 'prompt' \}/);
+          assert.match(shared,/Its size instructions override shared style notes/);
+          const backend='https://craftush.tushar-mondal.workers.dev',site='https://tusharmondal01.github.io/Craftush/';
+          const headers={Origin:'https://tusharmondal01.github.io','Cache-Control':'no-cache'};
+          async function request(url){const response=await fetch(url,{headers,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(30000)});assert.equal(response.status,200,url);return response;}
+          const healthResponse=await request(backend+'/api/health'),health=await healthResponse.json();
+          assert.equal(health.ok,true);assert.equal(health.version,'17');assert.equal(health.adminConfigured,true);assert.equal(health.storage,'connected');assert.equal(health.rateLimiting?.enabled,true);
+          assert.equal(healthResponse.headers.get('access-control-allow-origin'),'https://tusharmondal01.github.io');
+          for(const path of ['/api/get-image-requests','/api/image-requests']){const response=await request(backend+path+'?action=meta');const meta=await response.json();assert.equal(meta.uploadPolicy,'local_folder');assert.equal(meta.historyVisibility,'owner_only');assert.equal(meta.generationConcurrency,1);assert.equal(meta.codeRequired,true);assert.equal(meta.generator.paired,true);if(path.includes('get-image'))assert.equal(meta.aspectPolicy,'prompt');}
+          for(const file of ['index.html','admin/index.html','hosting.json','github-pages-runtime.js','visuals/index.html','comfy/index.html','documentary/index.html','images/index.html','batch-images/index.html','batch-images/core.js']){const live=Buffer.from(await(await request(site+file)).arrayBuffer());assert(live.equals(await readFile(join(oldRoot,file))),'Unrelated live asset changed: '+file);}
+          for(const file of expected){const live=Buffer.from(await(await request(site+file)).arrayBuffer());assert(live.equals(await readFile(join(oldRoot,file)))||live.equals(await readFile(join(newRoot,file))),'Unreviewed live version: '+file);}
+          console.log('Verified per-prompt Get Images policy, exact four-file release and all '+oldFiles.length+' published assets.');
+          NODE
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b
+        with:
+          path: candidate/dist-pages
+
+  deploy:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: https://tusharmondal01.github.io/Craftush/get-images/
+    steps:
+      - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
