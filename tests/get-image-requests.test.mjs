@@ -40,7 +40,7 @@ async function fixture(settings = {}, overrides = {}) {
     headers: { origin: SITE, 'content-type': 'application/json', 'cf-connecting-ip': '192.0.2.61', ...headers },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   }), environment);
-  return { call, store, objects, close: () => databases.forEach(database => database.close()) };
+  return { call, store, namespace, objects, close: () => databases.forEach(database => database.close()) };
 }
 const brief = (title = 'A prompt file', submissionId = crypto.randomUUID()) => ({
   action: 'create', submissionId, name: 'Contributor', title, width: 1080, height: 864, styleNotes: '',
@@ -73,8 +73,11 @@ test('Get Images code saves independently and neither team code authorizes the o
     assert.equal((await f.call(ORIGINAL, brief(), { 'x-team-code': 'original-code' })).status, 201);
     const meta = await (await f.call(GET_IMAGES + '?action=meta', undefined, {})).json();
     assert.equal(meta.teamConfigured, false); assert.equal(meta.uploadPolicy, 'local_folder');
+    assert.equal(meta.aspectPolicy, 'prompt');
     assert.equal(meta.generationConcurrency, 1); assert.equal(meta.historyVisibility, 'owner_only');
     assert(!JSON.stringify(meta).includes('original-code'));
+    const originalMeta = await (await f.call(ORIGINAL + '?action=meta', undefined, {})).json();
+    assert.equal(Object.hasOwn(originalMeta, 'aspectPolicy'), false);
   } finally { f.close(); }
 });
 
@@ -165,4 +168,69 @@ test('native queue transport accepts only the two fixed image routes and keeps G
   } });
   assert.equal((await queue.api(null, { action: 'runnerMeta' })).generator.paired, true);
   assert.equal(calls, 1);
+});
+
+test('new Get projects have per-prompt aspect guidance without global dimensions and preserve mixed prompts exactly', async () => {
+  const f = await fixture();
+  try {
+    const prompts = ['Portrait poster, aspect ratio 9:16.', 'A cinematic landscape, aspect ratio 16:9.', 'Square product image, 1:1.', 'A quiet forest with no requested ratio.'];
+    const body = { ...brief('Mixed aspect project'), aspectPolicy: 'prompt', styleNotes: 'Soft light; shared landscape 16:9 is a fallback only.',
+      items: prompts.map((prompt, index) => ({ title: 'Image ' + (index + 1), prompt })) };
+    delete body.width; delete body.height;
+    const response = await f.call(GET_IMAGES, body);
+    assert.equal(response.status, 201);
+    const result = await response.json();
+    assert.equal(result.aspectPolicy, 'prompt'); assert.equal(result.request.aspectPolicy, 'prompt');
+    assert.equal(result.request.width, null); assert.equal(result.request.height, null);
+    assert.deepEqual(result.request.items.map(item => item.prompt), prompts);
+    assert.equal(result.request.styleNotes, body.styleNotes);
+    const raw = (await cloudflareStore(f.namespace, { imageQueueName: 'craftush-v17-get-images' }).imageRequests('detail', { id: body.submissionId })).request;
+    assert.equal(raw.aspectPolicy, 'prompt'); assert.equal(raw.width, null); assert.equal(raw.height, null);
+    assert.deepEqual(raw.items.map(item => item.prompt), prompts);
+    const withIgnoredDimensions = await f.call(GET_IMAGES, { ...body, submissionId: crypto.randomUUID(), width: 1080, height: 864 });
+    assert.equal(withIgnoredDimensions.status, 201); assert.equal((await withIgnoredDimensions.json()).request.width, null);
+    assert.equal((await f.call(GET_IMAGES, { ...body, submissionId: crypto.randomUUID(), aspectPolicy: 'project' })).status, 400);
+    const withoutPolicy = { ...body, submissionId: crypto.randomUUID() }; delete withoutPolicy.aspectPolicy;
+    assert.equal((await f.call(GET_IMAGES, withoutPolicy)).status, 201);
+    const originalWithoutDimensions = { ...body, submissionId: crypto.randomUUID() };
+    assert.equal((await f.call(ORIGINAL, originalWithoutDimensions)).status, 400);
+    const original = await f.call(ORIGINAL, { ...body, submissionId: crypto.randomUUID(), width: 1280, height: 720 });
+    assert.equal(original.status, 201);
+    const originalResult = await original.json();
+    assert.equal(originalResult.request.width, 1280); assert.equal(originalResult.request.height, 720);
+    assert.equal(Object.hasOwn(originalResult, 'aspectPolicy'), false); assert.equal(Object.hasOwn(originalResult.request, 'aspectPolicy'), false);
+  } finally { f.close(); }
+});
+
+test('legacy Get body retries keep their fingerprints while Get views and every runner job override old global dimensions', async () => {
+  const f = await fixture();
+  try {
+    const body = brief('Legacy dimension project'); body.styleNotes = 'Shared landscape 16:9 fallback'; body.items[0].prompt = 'Portrait output, 9:16. Keep the individual instruction.';
+    const first = await f.call(GET_IMAGES, body); assert.equal(first.status, 201);
+    const repeated = await f.call(GET_IMAGES, body); assert.equal(repeated.status, 201); assert.equal((await repeated.json()).duplicate, true);
+    const getStore = cloudflareStore(f.namespace, { imageQueueName: 'craftush-v17-get-images' });
+    const rawBefore = (await getStore.imageRequests('detail', { id: body.submissionId })).request;
+    assert.equal(rawBefore.width, 1080); assert.equal(rawBefore.height, 864); assert.equal(Object.hasOwn(rawBefore, 'aspectPolicy'), false);
+    const detail = await (await f.call(GET_IMAGES + '?action=detail&id=' + body.submissionId)).json();
+    assert.equal(detail.request.aspectPolicy, 'prompt'); assert.equal(detail.request.width, null); assert.equal(detail.request.height, null);
+    assert.equal(detail.request.styleNotes, body.styleNotes); assert.equal(detail.request.items[0].prompt, body.items[0].prompt);
+    const runner = await pair(f, GET_IMAGES), batchId = crypto.randomUUID();
+    const group = await (await f.call(GET_IMAGES, { action: 'claimBatch', batchId, requestId: body.submissionId }, runner.headers)).json();
+    const checkJobs = result => { assert.equal(result.aspectPolicy, 'prompt'); for (const job of result.jobs) { assert.equal(job.aspectPolicy, 'prompt'); assert.equal(job.width, null); assert.equal(job.height, null); } };
+    checkJobs(group); assert.deepEqual(group.jobs.map(job => job.prompt), body.items.map(item => item.prompt));
+    checkJobs(await (await f.call(GET_IMAGES + '?action=runnerBatch&batchId=' + batchId, undefined, runner.headers)).json());
+    const meta = await (await f.call(GET_IMAGES + '?action=runnerMeta', undefined, runner.headers)).json();
+    assert.equal(meta.job.width, null); assert.equal(meta.job.height, null); assert.equal(meta.job.aspectPolicy, 'prompt');
+    checkJobs(await (await f.call(GET_IMAGES, { action: 'startBatch', batchId }, runner.headers)).json());
+    const bytes = Buffer.from(PNG, 'base64'), fingerprint = Buffer.from(await crypto.subtle.digest('SHA-256', bytes)).toString('hex');
+    const staged = await (await f.call(GET_IMAGES, { action: 'stageBatch', batchId,
+      images: group.jobs.map(job => ({ jobId: job.jobId, fingerprint, mime: 'image/png', name: job.filename, bytes: bytes.length })) }, runner.headers)).json();
+    checkJobs(staged); checkJobs(staged.requestProgress);
+    assert.equal(staged.requestProgress.width, null); assert.equal(staged.requestProgress.height, null);
+    for (const item of staged.requestProgress.items) assert.equal(item.aspectPolicy, 'prompt');
+    const rawAfter = (await getStore.imageRequests('detail', { id: body.submissionId })).request;
+    assert.equal(rawAfter.width, 1080); assert.equal(rawAfter.height, 864); assert.equal(Object.hasOwn(rawAfter, 'aspectPolicy'), false);
+    const withoutGeneration = items => items.map(({ generation, ...item }) => item);
+    assert.deepEqual(withoutGeneration(rawAfter.items), withoutGeneration(rawBefore.items));
+  } finally { f.close(); }
 });

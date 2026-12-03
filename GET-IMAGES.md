@@ -20,7 +20,7 @@ The owner sets the **Get Images team access code** in Admin. This is a shared in
    - **One prompt per line:** every non-empty line is a separate image prompt.
    - **All the text is one image prompt:** retain the entire text as one prompt.
 4. Select **Preview image prompts**. Check the image count and every prompt. Editing the text or format clears the preview and requires a new preview.
-5. Add optional shared style notes and a PNG, JPEG or WebP reference. Check the requested dimensions; the defaults are 1080 × 864 pixels. Requested dimensions are guidance and must be checked against the actual result.
+5. Write the intended aspect ratio in each image prompt, then add optional shared style notes and a PNG, JPEG or WebP reference. Get Images has no project-wide width, height or aspect ratio. An individual prompt’s ratio takes precedence over shared style notes.
 6. Submit the project. Each preview item becomes its own image request item, labelled `Image 001`, `Image 002`, and so on. Numbering markers and separator whitespace are removed; the remaining prompt text is kept independently rather than merged into a common prompt.
 
 TXT files and pasted text are limited to 1 MB, with at most 200 prompts per project and 20,000 characters per prompt. The complete request must also fit the 1 MB brief limit. Split a larger project before submitting. Optional image references are limited to 5 MB.
@@ -28,12 +28,18 @@ TXT files and pasted text are limited to 1 MB, with at most 200 prompts per proj
 For example, save the following as UTF-8 TXT and choose **One prompt per paragraph**:
 
 ```text
-A cinematic photograph of a red fox crossing a quiet snowy forest at sunrise. Soft natural light, no text.
+A cinematic photograph of a red fox crossing a quiet snowy forest at sunrise. Soft natural light, no text. Aspect ratio 16:9.
 
-A studio photograph of a handmade blue ceramic cup on a warm cream background. Show the glaze texture, no text.
+A studio photograph of a handmade blue ceramic cup on a warm cream background. Show the glaze texture, no text. Aspect ratio 9:16.
 ```
 
-The preview must show **two image prompts**. Choose numbered format instead if either image prompt needs multiple paragraphs. Review numbered text carefully when a prompt itself contains a numbered list.
+The preview must show **two image prompts**, each keeping its own aspect-ratio instruction. This project requests one landscape image and one portrait image. Choose numbered format instead if either image prompt needs multiple paragraphs. Review numbered text carefully when a prompt itself contains a numbered list.
+
+### Per-image aspect ratios
+
+Use the aspect ratio written in each individual prompt. One project may mix landscape, portrait, square and other ratios. The preview preserves that text and reminds the contributor that each image follows its own prompt; it does not guess ratios from numbers that could instead be times or other scene content.
+
+Get Images requests use `aspectPolicy: "prompt"` and do not submit common width or height values. The owner must not add a shared output size or a common ratio to the generation instructions. Each image’s aspect-ratio instruction also takes precedence over shared style notes. When a prompt does not specify a ratio, leave it unspecified instead of injecting a project-wide default. Preserve native originals and record their actual pixel dimensions; do not resize or crop them automatically to enforce a common size.
 
 Contributors receive an acknowledgement for the current submission and can stop its remaining work during that page session. The archive, project details and completion receipts are private to the owner. Finished images are saved locally and shared by the owner; new generated images are not uploaded to Craftush.
 
@@ -85,14 +91,14 @@ Keep automatic checking paused. The website and transport scripts do not call an
    node scripts/imagegen-bridge.mjs prepare-batch --state-dir "$GetImagesState" --result-dir "$GetImagesOriginals" --request "$GetImagesRequestId"
    ```
 
-4. Preserve the returned batch UUID, job UUIDs, exact prompts, style notes, dimensions and authenticated local reference paths. Set the returned batch UUID and request its single fresh start acknowledgement:
+4. Preserve the returned batch UUID, job UUIDs, exact prompts, each prompt’s aspect-ratio instructions, style notes and authenticated local reference paths. Never override individual prompt ratios with a project-wide size or shared style note. Set the returned batch UUID and request its single fresh start acknowledgement:
 
    ```powershell
    $GetImagesBatchId = '<actual prepared batch UUID>'
    node scripts/imagegen-bridge.mjs start-batch --state-dir "$GetImagesState" --result-dir "$GetImagesOriginals" --batch "$GetImagesBatchId"
    ```
 
-   Invoke native ImageGen only after this response grants `canGenerate: true` for the expected jobs with a fresh acknowledged start. Generate each job exactly once, serially, using its individual prompt, shared style notes and references. Preserve every real native result path and attempt receipt. A duplicate, lost or uncertain acknowledgement is not permission for another attempt.
+   Invoke native ImageGen only after this response grants `canGenerate: true` for the expected jobs with a fresh acknowledged start. Generate each job exactly once, serially, using its individual prompt, that prompt’s requested aspect ratio, shared style notes and references. Do not prepend a common width, height or aspect ratio. Preserve every real native result path and attempt receipt. A duplicate, lost or uncertain acknowledgement is not permission for another attempt.
 
 5. Create a local manifest using the **actual** batch UUID, every started job UUID, and the exact absolute paths returned by native generation. This example is a schema illustration, not a generation receipt:
 

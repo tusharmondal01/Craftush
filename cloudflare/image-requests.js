@@ -119,7 +119,7 @@ async function readBody(request) {
   try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)); } catch { throw issue('The request contains invalid JSON.'); }
 }
 
-function normalizeBrief(body) {
+function normalizeBrief(body, perPromptAspect = false) {
   if (!Array.isArray(body.items) || !body.items.length || body.items.length > IMAGE_REQUEST_LIMITS.items) throw issue('Include between 1 and 200 thumbnail briefs.');
   const requestId = id(body.submissionId);
   const dimension = (value, label) => {
@@ -128,7 +128,8 @@ function normalizeBrief(body) {
   };
   const request = {
     id: requestId, name: text(body.name, 100, 'Your name', true), title: text(body.title, 200, 'Batch title', true),
-    styleNotes: text(body.styleNotes, 4000, 'Style notes'), width: dimension(body.width, 'Width'), height: dimension(body.height, 'Height'),
+    styleNotes: text(body.styleNotes, 4000, 'Style notes'), width: perPromptAspect ? null : dimension(body.width, 'Width'), height: perPromptAspect ? null : dimension(body.height, 'Height'),
+    ...(perPromptAspect ? { aspectPolicy: 'prompt' } : {}),
     items: body.items.map((item, index) => {
       if (!item || typeof item !== 'object' || Array.isArray(item)) throw issue('Each thumbnail needs a title and prompt.');
       const title = text(item.title, 200, 'Thumbnail title', true), prompt = text(item.prompt, 20000, 'Thumbnail prompt', true);
@@ -137,6 +138,20 @@ function normalizeBrief(body) {
   };
   if (encoder.encode(JSON.stringify(request)).length > IMAGE_REQUEST_LIMITS.briefBytes) throw issue('The batch brief is too large. Keep the total text below 1 MB.', 413, 'BRIEF_TOO_LARGE');
   return request;
+}
+function perPromptResponse(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+  const itemView = item => item && typeof item === 'object' ? { ...item, aspectPolicy: 'prompt', width: null, height: null } : item;
+  const requestView = request => request && typeof request === 'object' ? { ...itemView(request),
+    ...(Array.isArray(request.items) ? { items: request.items.map(itemView) } : {}) } : request;
+  const result = { ...value, aspectPolicy: 'prompt' };
+  if (Object.hasOwn(value, 'job')) result.job = itemView(value.job);
+  if (Array.isArray(value.jobs)) result.jobs = value.jobs.map(itemView);
+  if (Object.hasOwn(value, 'request')) result.request = requestView(value.request);
+  if (Array.isArray(value.requests)) result.requests = value.requests.map(requestView);
+  if (Object.hasOwn(value, 'requestProgress')) result.requestProgress = perPromptResponse(value.requestProgress);
+  if (value.requestId && Array.isArray(value.items)) return requestView(result);
+  return result;
 }
 function updateFields(body) {
   const result = { id: id(body.id) };
@@ -148,8 +163,10 @@ function updateFields(body) {
   return result;
 }
 
-export function createImageRequestsHandler({ openStore, readSettings, env, safeEqual, json, now = () => new Date().toISOString(),
+export function createImageRequestsHandler({ openStore, readSettings, env, safeEqual, json: sendJSON, now = () => new Date().toISOString(),
   cardId = 'images', teamCodeKey = 'teamCode', apiPath = '/api/image-requests' }) {
+  const perPromptAspect = apiPath === '/api/get-image-requests';
+  const json = perPromptAspect ? (data, status) => sendJSON(perPromptResponse(data), status) : sendJSON;
   return async request => {
     try {
       const store = openStore(), settings = await readSettings(store), url = new URL(request.url);
@@ -245,7 +262,12 @@ export function createImageRequestsHandler({ openStore, readSettings, env, safeE
       const body = await readBody(request);
       if (!body || typeof body !== 'object' || Array.isArray(body)) throw issue('A request object is required.');
       if (body.action === 'create') {
-        const brief = normalizeBrief(body);
+        if (perPromptAspect && body.aspectPolicy !== undefined && body.aspectPolicy !== 'prompt') throw issue('Get Images follows the aspect ratio in each individual prompt.');
+        // Older Get pages supplied global dimensions. Preserve their exact
+        // normalization/fingerprint for safe retries, but never expose those
+        // dimensions as generation instructions in Get responses.
+        const legacyDimensions = perPromptAspect && body.aspectPolicy === undefined && body.width !== undefined && body.height !== undefined;
+        const brief = normalizeBrief(body, perPromptAspect && !legacyDimensions);
         // Reference identities are server-generated. A team-selected submission
         // UUID must never reserve another job's idempotent result asset ID.
         const reference = body.reference ? await normalizeImageAsset(body.reference, crypto.randomUUID(), 'reference') : null;

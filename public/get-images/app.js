@@ -37,8 +37,9 @@ function renderPreview() {
     for (const item of items) {
       const card = document.createElement('article'); card.className = 'item-card';
       const title = document.createElement('h3'); title.textContent = item.title;
+      const aspect = document.createElement('p'); aspect.className = 'help prompt-aspect-note'; aspect.textContent = 'Uses the aspect ratio written in this image prompt.';
       const prompt = document.createElement('pre'); prompt.textContent = item.prompt;
-      card.append(title, prompt); list.append(card);
+      card.append(title, aspect, prompt); list.append(card);
     }
     preview = items;
     previewSource = $('promptText').value;
@@ -75,6 +76,7 @@ $('promptFile').addEventListener('change', async () => {
 });
 
 window.craftushGetImagePrompts = Object.freeze({
+  aspectPolicy: 'prompt',
   getItems() {
     if (!preview?.length || previewSource !== $('promptText').value || previewFormat !== $('promptFormat').value) throw new Error('Preview your current prompts before submitting.');
     return preview.map(item => ({ ...item }));
@@ -87,4 +89,4 @@ window.craftushGetImagePrompts = Object.freeze({
   reset,
 });
 updateSubmit();
-await import('../images/app.js?v=20261202-get-images');
+await import('../images/app.js?v=20261203-prompt-aspect');

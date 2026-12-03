@@ -111,10 +111,58 @@ test('TXT preview and submission preserve independent prompts and use only the i
   app.event('requestForm');
   await until(() => saved.length === 1 && app.$('requestMessage').textContent.includes('Request accepted'), 'save confirmation');
   assert.deepEqual(saved[0].items.map(item => ({ title: item.title, prompt: item.prompt })), parsePromptText(source, 'numbered'));
-  assert.equal(saved[0].width, 1080); assert.equal(saved[0].height, 864);
+  assert.equal(saved[0].aspectPolicy, 'prompt');
+  assert.equal(Object.hasOwn(saved[0], 'width'), false); assert.equal(Object.hasOwn(saved[0], 'height'), false);
   assert.equal(app.$('promptText').value, ''); assert.equal(app.$('promptPreview').hidden, true);
   assert.equal(app.$('queueSection').hidden, true, 'contributors have no owner archive');
   assert.deepEqual(calls, ['meta', 'access', 'create'], 'submitting never claims or starts image generation');
+});
+
+test('mixed prompt ratios submit independently without global size controls or dimensions', async () => {
+  const saved = [];
+  const app = browser(async (path, options) => {
+    const body = options.body ? JSON.parse(options.body) : null;
+    const action = body?.action ?? new URL('https://site.test' + path).searchParams.get('action');
+    if (action === 'meta') return json({ enabled: true, teamConfigured: true, aspectPolicy: 'prompt', generator: {} });
+    if (action === 'access') return json({ role: 'team' });
+    if (action === 'create') { saved.push(body); return json({ acknowledgement: { id: body.submissionId, accepted: true } }); }
+    assert.fail(action);
+  });
+  await signIn(app);
+  assert.equal(app.$('imageWidth'), null); assert.equal(app.$('imageHeight'), null);
+  app.$('requesterName').value = 'Riya'; app.$('projectTitle').value = 'Different shapes';
+  const prompts = ['A vertical forest photograph, 9:16.', 'A wide ocean photograph, 16:9.', 'A square ceramic cup photograph, 1:1.', 'A quiet garden with no size specified.'];
+  preview(app, prompts.join('\n\n')); app.event('requestForm');
+  await until(() => saved.length === 1, 'mixed-ratio submission');
+  assert.deepEqual(saved[0].items.map(item => item.prompt), prompts);
+  assert.equal(saved[0].aspectPolicy, 'prompt');
+  assert.equal(Object.hasOwn(saved[0], 'width'), false); assert.equal(Object.hasOwn(saved[0], 'height'), false);
+});
+
+test('legacy Get request details and exported prompts do not impose the old shared dimensions', async () => {
+  const id = webcrypto.randomUUID();
+  const batch = { id, name: 'Riya', title: 'Mixed ratios', status: 'queued', width: 1080, height: 864, styleNotes: 'Warm light, 9:16.', createdAt: new Date().toISOString(), references: [], results: [],
+    items: [{ id: '1', title: 'Image 001', prompt: 'A wide ocean, 16:9.', filename: 'ocean.png' }, { id: '2', title: 'Image 002', prompt: 'A square cup, 1:1.', filename: 'cup.png' }] };
+  const app = browser(async (path, options) => {
+    const action = new URL('https://site.test' + path).searchParams.get('action');
+    if (action === 'meta') return json({ enabled: true, teamConfigured: true, uploadPolicy: 'local_folder', generator: {} });
+    if (action === 'list') return json({ requests: [{ ...batch, itemCount: 2, resultCount: 0 }], total: 1 });
+    if (action === 'detail') return json({ request: batch });
+    assert.fail(action);
+  });
+  await signIn(app, 'owner');
+  await until(() => app.$('queueList').querySelector('button'), 'owner queue');
+  app.$('queueList').querySelector('button').click();
+  await until(() => !app.$('detailSection').hidden, 'legacy request details');
+  assert.match(app.$('detailMeta').textContent, /Aspect ratio follows each prompt/);
+  assert(!app.$('detailMeta').textContent.includes('1080'));
+  const text = app.$('detailItems').textContent;
+  assert.match(text, /wide ocean, 16:9/); assert.match(text, /square cup, 1:1/);
+  assert.match(text, /size instructions override shared style notes/);
+  assert(!text.includes('Requested output: 1080'));
+  app.event('downloadBrief', 'click');
+  const brief = await app.downloads[0].blob.text();
+  assert.match(brief, /individual image prompt/); assert(!brief.includes('1080 × 864'));
 });
 
 test('editing after preview blocks submission and uncertain saves retry the same prompt snapshot and request ID', async () => {
@@ -162,7 +210,7 @@ test('Get Images pairing exports only its endpoint and a dedicated connection fi
 
 test('Pages keeps the new page within Craftush and adapts both shared API endpoints without changing node06 defaults', () => {
   const page = parseHTML(adaptPagesText(html, '/Craftush', 'html')).document;
-  assert.equal(page.querySelector('script[type=module]').getAttribute('src'), '/Craftush/get-images/app.js?v=20261202-get-images');
+  assert.equal(page.querySelector('script[type=module]').getAttribute('src'), '/Craftush/get-images/app.js?v=20261203-prompt-aspect');
   assert.equal(page.querySelector('.logo').getAttribute('href'), '/Craftush/');
   assert.equal(page.body.dataset.requestApi, '/api/get-image-requests');
   const adapted = adaptPagesText(shared, '/Craftush', 'js');

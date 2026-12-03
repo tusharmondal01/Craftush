@@ -7,10 +7,10 @@
   <title>Get Images · Craftush</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="stylesheet" href="/images/style.css?v=20261015-local-folder">
-  <link rel="stylesheet" href="/get-images/style.css?v=20261202-get-images">
-  <script type="module" src="/get-images/app.js?v=20261202-get-images"></script>
+  <link rel="stylesheet" href="/get-images/style.css?v=20261203-prompt-aspect">
+  <script type="module" src="/get-images/app.js?v=20261203-prompt-aspect"></script>
 </head>
-<body data-check-mode="manual" data-request-api="/api/get-image-requests" data-tool="get">
+<body data-check-mode="manual" data-request-api="/api/get-image-requests" data-tool="get" data-aspect-policy="prompt">
   <a class="skip" href="#main">Skip to Get Images</a>
   <div class="background" aria-hidden="true"></div>
   <div class="wrap">
@@ -73,7 +73,8 @@
             <section class="prompt-import" aria-labelledby="promptImportHeading">
               <h3 id="promptImportHeading">Your image prompts</h3>
               <label class="field">Upload a TXT file <input id="promptFile" type="file" accept=".txt,text/plain" aria-describedby="promptFileHelp"><span id="promptFileHelp" class="help">Optional · UTF-8 plain text · up to 1 MB. Or paste the text below.</span><span id="promptFileName" class="help"></span></label>
-              <label class="field">Paste or edit your prompts <textarea id="promptText" rows="8" maxlength="1048576" placeholder="A cinematic view of a quiet forest at sunrise.&#10;&#10;A bright studio photograph of a handmade ceramic cup." aria-describedby="promptTextHelp"></textarea><span id="promptTextHelp" class="help">Every prompt is submitted separately and stays as written. Shared style notes below apply to the whole project.</span></label>
+              <label class="field">Paste or edit your prompts <textarea id="promptText" rows="8" maxlength="1048576" placeholder="A cinematic view of a quiet forest at sunrise. Aspect ratio 16:9.&#10;&#10;A bright studio photograph of a handmade ceramic cup. Aspect ratio 9:16." aria-describedby="promptTextHelp promptAspectHelp"></textarea><span id="promptTextHelp" class="help">Every prompt is submitted separately and stays as written.</span></label>
+              <p id="promptAspectHelp" class="help aspect-policy">Each image follows the aspect ratio written in its own prompt. You can mix 16:9, 9:16, 1:1 or other ratios in one project. An individual prompt’s ratio takes precedence over shared style notes.</p>
               <label class="field">How are your prompts separated? <select id="promptFormat"><option value="paragraphs">One prompt per paragraph (blank line between prompts)</option><option value="numbered">Numbered prompts — 1., 2., or Prompt 1:</option><option value="lines">One prompt per line</option><option value="whole">All the text is one image prompt</option></select></label>
               <p class="help">Up to 200 prompts per project, with up to 20,000 characters per prompt. For prompts containing multiple paragraphs, choose numbered prompts or all text as one prompt.</p>
               <div class="actions"><button id="previewPrompts" type="button">Preview image prompts</button><button id="clearPrompts" type="button">Clear prompts</button></div>
@@ -91,10 +92,7 @@
             <label class="field">Image prompt <textarea id="imagePrompt" rows="5" maxlength="12000" placeholder="Describe the scene, subject, composition and any exact text you want in the image. For a batch, explain how each title should guide its image."></textarea></label>
             </div>
             <label class="field">Shared style notes <textarea id="styleNotes" rows="3" maxlength="4000" placeholder="Colors, typography, mood, composition rules, text placement…"></textarea></label>
-            <div class="form-grid">
-              <div><span class="field-label" id="sizeLabel">Requested image size</span><div class="dimensions" role="group" aria-labelledby="sizeLabel"><label>Width <input id="imageWidth" type="number" min="64" max="8192" step="1" value="1080" required></label><span aria-hidden="true">×</span><label>Height <input id="imageHeight" type="number" min="64" max="8192" step="1" value="864" required></label><span class="unit">px</span></div><p class="help">Used as generation guidance. Actual image dimensions may vary.</p></div>
-              <label class="field">Benchmark or style reference <input id="referenceFile" type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="referenceHelp"><span id="referenceHelp" class="help">Optional · PNG, JPG or WebP · up to 5 MB</span></label>
-            </div>
+            <label class="field">Benchmark or style reference <input id="referenceFile" type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="referenceHelp"><span id="referenceHelp" class="help">Optional · PNG, JPG or WebP · up to 5 MB</span></label>
             <div id="referencePreview" class="reference-preview" hidden><img id="referencePreviewImage" alt="Your selected benchmark reference"><span id="referencePreviewName"></span><button id="clearReference" type="button">Remove</button></div>
             <div class="form-footer"><button id="submitRequest" class="primary" type="submit" disabled>Submit request <span aria-hidden="true">↗</span></button><span class="help">Finished files go to the owner in chat.</span></div>
             <p id="requestMessage" class="message" role="status" aria-live="polite"></p>

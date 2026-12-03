@@ -313,13 +313,13 @@
     const titles = importedItems ? importedItems.map(item => item.title) : batchMode() ? batchTitles() : [$('singleTitle').value.trim() || title];
     if (!name || !title || (!importedItems && !prompt) || !titles.length) return message('requestMessage', GET_IMAGES ? 'Add your name and project name, then preview your image prompts.' : 'Add your name, project name, image prompt and at least one title.', 'error');
     if (titles.length > 200 || titles.some(itemTitle => itemTitle.length > 160)) return message('requestMessage', 'Use up to 200 titles, each no longer than 160 characters.', 'error');
-    const width = Number($('imageWidth').value), height = Number($('imageHeight').value);
-    if (![width, height].every(value => Number.isInteger(value) && value >= 64 && value <= 8192)) return message('requestMessage', 'Choose whole-number dimensions between 64 and 8192 pixels.', 'error');
+    const dimensions = GET_IMAGES ? { aspectPolicy: 'prompt' } : { width: Number($('imageWidth').value), height: Number($('imageHeight').value) };
+    if (!GET_IMAGES && ![dimensions.width, dimensions.height].every(value => Number.isInteger(value) && value >= 64 && value <= 8192)) return message('requestMessage', 'Choose whole-number dimensions between 64 and 8192 pixels.', 'error');
     submissionBusy = true;
     lockSubmissionForm(true);
     message('requestMessage', 'Preparing your request…');
     try {
-      const payload = { submissionId: crypto.randomUUID(), name, title, styleNotes: $('styleNotes').value.trim(), width, height, items: titles.map((itemTitle, index) => ({ title: itemTitle, prompt: importedItems ? importedItems[index].prompt : prompt, filename: String(index + 1).padStart(3, '0') + '-' + filename(itemTitle) + '.png' })) };
+      const payload = { submissionId: crypto.randomUUID(), name, title, styleNotes: $('styleNotes').value.trim(), ...dimensions, items: titles.map((itemTitle, index) => ({ title: itemTitle, prompt: importedItems ? importedItems[index].prompt : prompt, filename: String(index + 1).padStart(3, '0') + '-' + filename(itemTitle) + '.png' })) };
       if (new TextEncoder().encode(JSON.stringify(payload)).length > 1024 * 1024) throw new Error('This batch brief is too large. Shorten the shared prompt or divide the titles into smaller batches.');
       const file = $('referenceFile').files[0];
       if (file) { validateImage(file); payload.reference = { name: file.name, mime: file.type, base64: await fileBase64(file) }; }
@@ -479,7 +479,7 @@
       'Create an image for this Craftush request.',
       'Project: ' + batch.title,
       'Image title: ' + item.title,
-      'Requested output: ' + batch.width + ' × ' + batch.height + ' pixels.',
+      GET_IMAGES ? 'Follow the aspect ratio or dimensions in this individual image prompt. Its size instructions override shared style notes. Without a size instruction, choose what suits this image; do not impose one ratio across the project.' : 'Requested output: ' + batch.width + ' × ' + batch.height + ' pixels.',
       'Suggested filename: ' + item.filename,
       '', 'IMAGE PROMPT', item.prompt,
       '', 'SHARED STYLE NOTES', batch.styleNotes || 'No additional style notes.',
@@ -547,7 +547,7 @@
     $('stopRequest').hidden = false;
     $('stopConfirmation').hidden = true;
     message('stopMessage', batch.status === 'cancelled' ? 'Request stopped. Images already generating may finish; finished images remain available.' : '');
-    $('detailMeta').textContent = 'By ' + batch.name + ' · ' + (STATUS_LABELS[batch.status] || batch.status) + ' · ' + batch.items.length + ' requested · ' + batch.width + ' × ' + batch.height + ' px · ' + date(batch.createdAt);
+    $('detailMeta').textContent = 'By ' + batch.name + ' · ' + (STATUS_LABELS[batch.status] || batch.status) + ' · ' + batch.items.length + ' requested · ' + (GET_IMAGES ? 'Aspect ratio follows each prompt' : batch.width + ' × ' + batch.height + ' px') + ' · ' + date(batch.createdAt);
     const localFolder = batch.localDelivery;
     const localDelivery = batch.uploadPolicy === 'local_folder' || Boolean(localFolder);
     $('detailDeliveryPolicy').hidden = batch.status === 'cancelled';
