@@ -21,14 +21,14 @@ jobs:
       pages: read
     env:
       BASELINE: '60910ce8f4827429984016b27fd44eafe8881ce2'
-      CANDIDATE: '465afd5c0a43ff3a564be9332c1d9df295a36a2e'
+      CANDIDATE: 'b739af42c96a40ea2c877d0f49045001796cec32'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
           ref: ${{ env.CANDIDATE }}
           path: candidate
-          fetch-depth: 3
+          fetch-depth: 4
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
