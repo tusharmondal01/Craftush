@@ -14,11 +14,21 @@ frame.onload=async()=>{
  const find=s=>doc.querySelector(s),all=s=>[...doc.querySelectorAll(s)],click=s=>find(s).click(),rect=s=>find(s).getBoundingClientRect();
  if(params.has('show')){if(params.has('d'))click('[data-device="'+params.get('d')+'"]');if(params.has('p'))click('[data-place="'+params.get('p')+'"]');return}
  await wait(260);
- const data=new DataTransfer(),test=doc.createElement('canvas');test.width=1080;test.height=864;
+ const test=doc.createElement('canvas');test.width=1080;test.height=864;
  const context=test.getContext('2d');context.fillStyle='#108076';context.fillRect(0,0,1080,864);context.fillStyle='#ffdc9c';context.font='bold 120px sans-serif';context.fillText('PREVIEW',235,280);
  const jpg=await new Promise(r=>test.toBlob(r,'image/jpeg'));
- const file=new File([jpg],'QA-1080x864.jpg',{type:'image/jpeg'});data.items.add(file);
- const change=async()=>{find('#file').files=data.files;find('#file').dispatchEvent(new Event('change'));await wait(130)};
+ const file=new File([jpg],'QA-1080x864.jpg',{type:'image/jpeg'});
+ // Each picker invocation supplies a new FileList. Clearing a file input can also clear its assigned list.
+ const transfer=source=>{const data=new DataTransfer();data.items.add(source);return data};
+ const until=async predicate=>{for(let i=0;i<50&&!predicate();i++)await wait(40)};
+ const change=async(source=file)=>{
+   const prior=find('#original').src;
+   find('#file').files=transfer(source).files;
+   assert(find('#file').files.length===1,'picker missing file');
+   find('#file').dispatchEvent(new Event('change'));
+   assert(!find('#file').value,'picker was not cleared');
+   await until(()=>find('#original').src!==prior&&find('#original').naturalWidth===1080);
+ };
  await change();assert(find('#original').naturalWidth===1080&&find('#original').naturalHeight===864,'wrong original');add('Upload 1080 × 864 JPG passed');
  find('#title').value='Sample title';find('#title').dispatchEvent(new Event('input'));
  const url=find('#original').src;
@@ -45,13 +55,16 @@ frame.onload=async()=>{
  click('[data-device="android"]');click('#overlay');assert(win.getComputedStyle(find('.target .play')).display==='none','overlay');
  click('#percent');assert(find('#percent').textContent==='100%','zoom');click('#plus');click('#fit-view');
  await change();assert(find('#original').src!==url,'reselect failed');
+ await change(new File([jpg],'replacement.jpg',{type:'image/jpeg'}));
+ assert(find('.filename').textContent==='replacement.jpg','replacement filename');
+ add('Repeat selection and replacement passed');
  const bad=new DataTransfer();bad.items.add(new File(['broken'],'oops.png',{type:'image/png'}));
  doc.dispatchEvent(new DragEvent('drop',{dataTransfer:bad}));await wait(130);
  assert(find('#error').textContent&&find('#original').naturalWidth===1080,'invalid image');
  click('#reset');assert(find('.target img').hidden,'reset');
- doc.dispatchEvent(new DragEvent('drop',{dataTransfer:data}));await wait(130);
+ doc.dispatchEvent(new DragEvent('drop',{dataTransfer:transfer(file)}));await until(()=>find('.target img').naturalWidth===1080);
  assert(find('.target img').naturalWidth===1080,'drag drop');
- click('#reset');doc.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data}));await wait(130);
+ click('#reset');doc.dispatchEvent(new ClipboardEvent('paste',{clipboardData:transfer(file)}));await until(()=>find('.target img').naturalWidth===1080);
  assert(find('.target img').naturalWidth===1080,'paste');
  add('Overlay, zoom, replace, error, reset, drop and paste passed.');
  add('DONE');document.title='Passed';
