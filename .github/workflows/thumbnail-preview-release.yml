@@ -20,15 +20,15 @@ jobs:
       contents: read
       pages: read
     env:
-      BASELINE: '60910ce8f4827429984016b27fd44eafe8881ce2'
-      CANDIDATE: 'b739af42c96a40ea2c877d0f49045001796cec32'
+      BASELINE: 'b739af42c96a40ea2c877d0f49045001796cec32'
+      CANDIDATE: 'ed2dff6b670a93aa5038d36f2c61e6514e9a0b1f'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
           ref: ${{ env.CANDIDATE }}
           path: candidate
-          fetch-depth: 4
+          fetch-depth: 2
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
@@ -49,16 +49,12 @@ jobs:
           const git = (dir, ...args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8' }).trim();
           assert.equal(git('baseline', 'rev-parse', 'HEAD'), BASELINE);
           assert.equal(git('candidate', 'rev-parse', 'HEAD'), CANDIDATE);
-          assert.equal(git('candidate', 'merge-base', BASELINE, CANDIDATE), BASELINE);
+          assert.equal(git('candidate', 'show', '-s', '--format=%P', 'HEAD'), BASELINE, 'Unexpected source parent');
           const changed = git('candidate', 'diff', '--no-renames', '--name-status', BASELINE, CANDIDATE).split('\n');
-          for (const path of ['public/index.html', 'tests/cursor-studio.test.mjs']) {
-            assert(changed.includes('M\t' + path), 'Required edit missing: ' + path);
-          }
-          assert(changed.includes('A\tpublic/thumbnail-preview/index.html'));
+          assert(changed.some(row => /^[AM]\tpublic\/thumbnail-preview\//.test(row)), 'No preview changes');
           for (const row of changed) {
-            if (row === 'M\tpublic/index.html' || row === 'M\ttests/cursor-studio.test.mjs') continue;
-            if (row === 'A\ttests/thumbnail-preview.html') continue;
-            assert(row.startsWith('A\tpublic/thumbnail-preview/'), 'Unexpected source change: ' + row);
+            assert(/^[AM]\t(?:tests\/thumbnail-preview\.html|public\/thumbnail-preview\/[^\t]+)$/.test(row),
+              'Unexpected source change: ' + row);
           }
           console.log(changed.join('\n'));
           NODE
@@ -91,8 +87,8 @@ jobs:
           const session=await driver('',{capabilities:{alwaysMatch:{browserName:'chrome','goog:chromeOptions':{args:['--headless=new','--window-size=1440,970']}}}});
           const root='/'+session.sessionId;
           await driver(root+'/url',{url:'http://127.0.0.1:8765/check.html'});
-          for(let i=0;i<60;i++){
-            if(await driver(root+'/title'))break;
+          for(let i=0;i<240;i++){
+            if(['Passed','Failed'].includes(await driver(root+'/title')))break;
             await new Promise(resolve=>setTimeout(resolve,500));
           }
           console.log(await driver(root+'/execute/sync',{script:"return document.querySelector('pre').innerText",args:[]}));
@@ -111,6 +107,7 @@ jobs:
           import assert from 'node:assert/strict';
           import { readdir, readFile } from 'node:fs/promises';
           import { join } from 'node:path';
+          import { createHash } from 'node:crypto';
           import { parseHTML } from 'linkedom';
           const base = '../baseline/dist-pages', next = 'dist-pages';
           async function files(root, prefix = '') {
@@ -126,35 +123,35 @@ jobs:
             return result.sort();
           }
           const oldFiles = await files(base), newFiles = await files(next);
-          const isNew = path => path.startsWith('thumbnail-preview/');
-          assert.deepEqual(newFiles.filter(path => !isNew(path)), oldFiles, 'Only preview assets may be added');
+          const isPreview = path => path.startsWith('thumbnail-preview/');
+          const oldOther = oldFiles.filter(path => !isPreview(path));
+          assert.deepEqual(newFiles.filter(path => !isPreview(path)), oldOther, 'Unrelated assets added or removed');
+          assert(oldFiles.every(path => newFiles.includes(path)), 'A published asset was removed');
           const read = (dir, path) => readFile(join(dir, path));
-          for (const path of oldFiles) {
-            if (path === 'index.html') continue;
-            assert((await read(base, path)).equals(await read(next, path)), 'Changed existing asset: ' + path);
+          const hash = async (dir, path) => createHash('sha256').update(await read(dir, path)).digest('hex');
+          for (const path of oldOther) {
+            assert.equal(await hash(next, path), await hash(base, path), 'Changed unrelated asset: ' + path);
           }
           const page = async (dir, path) => parseHTML((await read(dir, path)).toString('utf8')).document;
-          const oldHome = await page(base, 'index.html'), home = await page(next, 'index.html');
-          const cards = doc => [...doc.querySelectorAll('#track .slide')];
-          const [preview, ...existing] = cards(home);
+          const home = await page(next, 'index.html');
+          const preview = home.querySelector('#track .slide');
           assert.equal(preview.dataset.id, 'thumbnail-preview');
           assert.equal(preview.querySelector('.open').getAttribute('href'), '/Craftush/thumbnail-preview/');
-          assert.deepEqual(existing.map(card => card.outerHTML), cards(oldHome).map(card => card.outerHTML));
           const tool = await page(next, 'thumbnail-preview/index.html');
           assert(tool.querySelector('input[type="file"]'), 'Thumbnail preview needs a file input');
           const site = 'https://tusharmondal01.github.io/Craftush/';
-          for (const path of ['index.html', 'admin/index.html', 'hosting.json', 'github-pages-runtime.js',
+          for (const path of ['index.html', 'thumbnail-preview/index.html', 'admin/index.html', 'hosting.json', 'github-pages-runtime.js',
               'visuals/index.html', 'comfy/index.html', 'documentary/index.html', 'get-images/index.html',
               'get-images/app.js', 'images/index.html', 'images/app.js', 'batch-images/index.html']) {
             const res = await fetch(site + path, { cache: 'no-store', redirect: 'error',
               headers: { 'Cache-Control': 'no-cache' }, signal: AbortSignal.timeout(30000) });
             assert.equal(res.status, 200, 'Cannot verify the live site: ' + path);
             const live = Buffer.from(await res.arrayBuffer());
-            assert(live.equals(await read(base, path)) || (path === 'index.html' && live.equals(await read(next, path))),
+            assert(live.equals(await read(base, path)) || (path === 'thumbnail-preview/index.html' && live.equals(await read(next, path))),
               'The live release changed since review: ' + path);
           }
-          console.log('Preserved all five tool cards and ' + (oldFiles.length - 1) + ' existing assets. Added ' +
-            newFiles.filter(isNew).length + ' preview files.');
+          console.log('Verified the home page and all ' + oldOther.length + ' unrelated assets. Checked ' +
+            newFiles.filter(isPreview).length + ' preview files.');
           NODE
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b
         with:
