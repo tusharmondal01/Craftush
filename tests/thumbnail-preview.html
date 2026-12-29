@@ -1,0 +1,61 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;font:14px system-ui}iframe{border:none;display:block;position:absolute;top:0;left:0;transform-origin:top left}pre{font:14px/1.35 monospace;margin:10px;position:absolute;right:0;background:white;max-width:62%;white-space:pre-wrap}</style>
+<iframe title="preview"></iframe><pre></pre>
+<script>
+const frame=document.querySelector('iframe'),out=document.querySelector('pre');
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const assert=(condition,message)=>{if(!condition)throw Error(message)};
+const add=m=>{out.textContent+=m+'\n'};
+const params=new URLSearchParams(location.search);
+const size=(w,h)=>{frame.width=w;frame.height=h;frame.style.transform='scale('+Math.min(1,innerHeight/h,(params.has('show')?innerWidth:innerWidth*.39)/w)+')'};
+size(+params.get('w')||1280,+params.get('h')||800);
+frame.onload=async()=>{
+ try {
+ const doc=frame.contentDocument,win=frame.contentWindow;
+ const find=s=>doc.querySelector(s),all=s=>[...doc.querySelectorAll(s)],click=s=>find(s).click(),rect=s=>find(s).getBoundingClientRect();
+ if(params.has('show')){if(params.has('d'))click('[data-device="'+params.get('d')+'"]');if(params.has('p'))click('[data-place="'+params.get('p')+'"]');return}
+ await wait(260);
+ const data=new DataTransfer(),test=doc.createElement('canvas');test.width=1080;test.height=864;
+ const context=test.getContext('2d');context.fillStyle='#108076';context.fillRect(0,0,1080,864);context.fillStyle='#ffdc9c';context.font='bold 120px sans-serif';context.fillText('PREVIEW',235,280);
+ const jpg=await new Promise(r=>test.toBlob(r,'image/jpeg'));
+ const file=new File([jpg],'QA-1080x864.jpg',{type:'image/jpeg'});data.items.add(file);
+ const change=async()=>{find('#file').files=data.files;find('#file').dispatchEvent(new Event('change'));await wait(130)};
+ await change();assert(find('#original').naturalWidth===1080&&find('#original').naturalHeight===864,'wrong original');add('Upload 1080 × 864 JPG passed');
+ find('#title').value='Sample title';find('#title').dispatchEvent(new Event('input'));
+ const url=find('#original').src;
+ for(const screen of [[1366,768],[390,844],[320,700],[900,810],[768,1024],[1440,900]]) {
+ size(...screen);await wait(140);
+ for (const d of ['android','iphone','tablet','desktop','compare']) {
+ click('[data-device="'+d+'"]');
+ for(const [p,ratio] of Object.entries({top:10/7,chapters:1,liked:4/3})){
+ click('[data-place="'+p+'"]');await wait(24);
+ assert(all('.target img').length===(d==='compare'?4:1),'incorrect targets');
+ for(const img of all('.target img')){
+ const r=img.getBoundingClientRect(),v=img.closest('.portal-body').getBoundingClientRect();
+ assert(Math.abs(r.width/r.height-ratio)<.01&&r.width>0,'ratio '+d+' '+p+' '+r.width+' '+r.height);
+ assert(r.top>=v.top-1&&r.bottom<=v.bottom+1,'image clipped '+d+' '+p+' '+[r.top,r.bottom,v.top,v.bottom]);
+ assert(img.naturalWidth===1080&&img.src===url&&win.getComputedStyle(img).objectFit==='cover','missing source');
+ }
+ assert(all('.editable').every(e=>e.textContent==='Sample title'),'title missing');
+ assert(doc.documentElement.scrollWidth<=win.innerWidth+1,'page overflow '+screen+' '+doc.documentElement.scrollWidth);
+ if(find('#canvas').scrollWidth>find('#canvas').clientWidth+1) add('overflow '+screen+' '+d+' '+[find('#canvas').scrollWidth,find('#canvas').clientWidth]);
+ }
+ }
+ add(screen+' passed 12 layouts + compare');
+ }
+ click('[data-device="android"]');click('#overlay');assert(win.getComputedStyle(find('.target .play')).display==='none','overlay');
+ click('#percent');assert(find('#percent').textContent==='100%','zoom');click('#plus');click('#fit-view');
+ await change();assert(find('#original').src!==url,'reselect failed');
+ const bad=new DataTransfer();bad.items.add(new File(['broken'],'oops.png',{type:'image/png'}));
+ doc.dispatchEvent(new DragEvent('drop',{dataTransfer:bad}));await wait(130);
+ assert(find('#error').textContent&&find('#original').naturalWidth===1080,'invalid image');
+ click('#reset');assert(find('.target img').hidden,'reset');
+ doc.dispatchEvent(new DragEvent('drop',{dataTransfer:data}));await wait(130);
+ assert(find('.target img').naturalWidth===1080,'drag drop');
+ click('#reset');doc.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data}));await wait(130);
+ assert(find('.target img').naturalWidth===1080,'paste');
+ add('Overlay, zoom, replace, error, reset, drop and paste passed.');
+ add('DONE');document.title='Passed';
+ }catch(e){add(String(e)+' '+e.stack);document.title='Failed'}
+};
+frame.src='/Craftush/thumbnail-preview/';
+</script>

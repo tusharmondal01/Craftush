@@ -1,0 +1,20 @@
+[data-id="thumbnail-preview"] .tag::before { content: "01" }
+.screen-study { max-width: 390px; container-type: inline-size; }
+.screen-study > div { position: absolute; box-shadow: 0 8px 16px #4d332224; }
+.study-source,.study-frame span {
+  background: #172631 url('./samples.webp') 0 0 / 300% 300% no-repeat;
+}
+.study-source { width: 38%; aspect-ratio: 5/4; left: 4%; top: 50%; transform: translateY(-50%) rotate(-6deg); border: 2px solid #df715b; }
+.study-source i { position: absolute; width: 8px; height: 8px; background: #fffaf2; border: 1.5px solid #cb5942; }
+.study-source i:nth-child(odd){left:-5px}.study-source i:nth-child(even){right:-5px}
+.study-source i:nth-child(-n+2){top:-5px}.study-source i:nth-child(n+3){bottom:-5px}
+.study-frame { background: #161e30; border: 3px solid #2b2929; border-radius: 10px; box-shadow: inset 0 0 0 1px #555; display: flex; gap: 4%; align-items: center; padding: 6% 2% 8%; }
+.study-tablet { width: 48%; height: 32cqw; right: 13%; top: 50%; transform: translateY(-52%) rotate(2deg); }
+.study-frame b { position: absolute; top: 12%; width: 38%; height: 3%; border-radius: 9px; background: #f6ece2; }
+.study-frame span { position: relative; flex: 1; aspect-ratio: 1; border-radius: 4px; }
+.study-frame span::after { content: ""; position: absolute; top: 113%; left: 0; width: 73%; height: 6%; background: #f7eee8ba; border-radius: 5px; }
+.study-frame span:nth-of-type(2) { background-position: 50% 0 }
+.study-frame span:nth-of-type(3) { background-position: 100% 0 }
+.study-phone { width: 19%; aspect-ratio: 1/2; right: 2%; top: 50%; transform: translateY(-45%) rotate(6deg); flex-direction: column; gap: 23%; padding: 6% 1.6% 5%; align-items: start; }
+.study-phone span { width: 77%; flex: auto; aspect-ratio: 5/4 }
+.study-phone b { top: 8%; width: 64% }

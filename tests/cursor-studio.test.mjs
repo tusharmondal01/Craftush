@@ -54,7 +54,11 @@ test('dashboard replaces Batch Images with Get Images fifth while keeping Docume
     fetch: async () => Response.json(oldSettings) });
   vm.runInContext(main, context);
   await new Promise(resolve => setImmediate(resolve));
-  const slides = [...document.querySelectorAll('#track .slide')];
+  const [preview, ...slides] = [...document.querySelectorAll('#track .slide')];
+  assert.equal(preview.dataset.id, 'thumbnail-preview');
+  assert.equal(preview.querySelector('.tag').textContent, '01 · Thumbnail Preview');
+  assert.equal(preview.querySelector('.open').getAttribute('href'), '/thumbnail-preview/');
+  assert.equal(preview.querySelector('.open').hidden, false);
   assert.deepEqual(slides.map(slide => slide.dataset.id), ['visuals', 'comfy', 'documentary', 'get', 'images']);
   assert.equal(slides[3].querySelector('.open').getAttribute('href'), '/get-images/');
   assert.equal(slides[4].querySelector('.open').getAttribute('href'), '/images/');
@@ -65,7 +69,7 @@ test('dashboard replaces Batch Images with Get Images fifth while keeping Docume
   assert.equal(slides[3].querySelector('.tag').textContent, '05 · Get Images');
   assert.equal(slides[4].querySelector('.tag').textContent, '06 · Image Generator');
   assert(slides[3].querySelector('.motion-stage'));
-  assert.match(document.getElementById('studioHeading').textContent, /Five creative tools/);
+  assert.match(document.getElementById('studioHeading').textContent, /Six creative tools/);
   assert.equal(oldSettings.available.get, true);
 });
 

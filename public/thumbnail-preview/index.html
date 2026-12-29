@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Thumbnail Preview · Craftush</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;550;600;650;700;750;800&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./studio.css">
+  <link rel="stylesheet" href="./portal.css">
+  <script defer src="./preview.js"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="spark" viewBox="0 0 30 30"><path fill="currentColor" stroke="none" d="M13 2c1 7.5 4.5 11 12 12-7.5 1-11 4.5-12 12-1-7.5-4.5-11-12-12 7.5-1 11-4.5 12-12Z"/><path fill="#ca5341" stroke="none" d="M25 1c.4 2.6 1.4 3.6 4 4-2.6.4-3.6 1.4-4 4-.4-2.6-1.4-3.6-4-4 2.6-.4 3.6-1.4 4-4Z"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+    <symbol id="upload" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 14v4a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-4"/></symbol>
+    <symbol id="image" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="9" r="1.6"/><path d="m5 20 9-9a2 2 0 0 1 3 0l5 5"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+    <symbol id="phone" viewBox="0 0 24 24"><rect x="6" y="1.5" width="12" height="21" rx="2"/><path d="M11 19.5h2"/></symbol>
+    <symbol id="ios" viewBox="0 0 24 24"><rect x="5.5" y="1.5" width="13" height="21" rx="3.5"/><path d="M10.5 4.5h3"/></symbol>
+    <symbol id="pad" viewBox="0 0 24 24"><rect x="3.5" y="2" width="17" height="20" rx="2.5"/><path d="M11 19h2"/></symbol>
+    <symbol id="monitor" viewBox="0 0 24 24"><rect x="1.5" y="3" width="21" height="14.5" rx="2"/><path d="M12 17.5V21m-5 0h10"/></symbol>
+    <symbol id="all" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+    <symbol id="list" viewBox="0 0 24 24"><rect x="3" y="4" width="6" height="6" rx="1"/><rect x="3" y="14" width="6" height="6" rx="1"/><path d="M13 5.5h8M13 9h5M13 15.5h8M13 19h5"/></symbol>
+    <symbol id="trophy" viewBox="0 0 24 24"><path d="M6 3h12v6a6 6 0 0 1-12 0zm0 2H2q0 6 4.5 6M18 5h4q0 6-4.5 6M12 15v5m-5 1h10"/></symbol>
+    <symbol id="like" viewBox="0 0 24 24"><path d="M12 21 3.7 12.5C-2 5 7 0 12 6.4 17 0 26 5 20.3 12.5Z"/></symbol>
+    <symbol id="fit" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/></symbol>
+    <symbol id="house" viewBox="0 0 24 24"><path d="m2 11 10-9 10 9m-17-2v12h5v-7h4v7h5V9"/></symbol>
+    <symbol id="feed" viewBox="0 0 24 24"><rect x="2.5" y="2.5" width="19" height="19" rx="5"/><path d="M10 8v8l6-4Z"/></symbol>
+    <symbol id="magic" viewBox="0 0 24 24"><path d="M10.5 4Q12 12 20 13.5 12 15 10.5 23 9 15 1 13.5 9 12 10.5 4ZM19 1v6m-3-3h6"/></symbol>
+    <symbol id="sky" viewBox="0 0 24 24"><path d="M3 15v-3a9 9 0 0 1 18 0v3"/><rect x="2" y="13" width="5" height="8" rx="2"/><rect x="17" y="13" width="5" height="8" rx="2"/></symbol>
+    <symbol id="smile" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M9 9v1m6-1v1m-7 4q4 5 8 0"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></symbol>
+  </svg>
+  <header class="top">
+    <a class="brand" href="/"><svg><use href="#spark"/></svg>Craftush</a>
+    <a class="back" href="/#tools"><svg><use href="#arrow"/></svg> All tools</a>
+  </header>
+  <main>
+    <aside>
+      <h1>Thumbnail Preview<span>.</span></h1>
+      <p class="subtitle">Check your artwork in the SkillZi app layout.</p>
+      <div id="drop">
+        <input type="file" id="file" accept="image/jpeg,image/png,image/webp" aria-label="Upload thumbnail" aria-describedby="help">
+        <label for="file" class="file-label">
+          <span class="empty">
+            <span class="sheets"><svg><use href="#image"/></svg></span>
+            <span class="primary"><svg><use href="#upload"/></svg>Choose image</span>
+            <span>Drag and drop here or paste an image</span>
+          </span>
+          <span class="filled" hidden>
+            <span class="original"><img id="original" alt="Original thumbnail"><i id="guide"></i></span>
+            <span class="filename"></span>
+            <span class="replace">Replace image</span>
+          </span>
+        </label>
+      </div>
+      <div class="help-line"><span id="help">1080 × 864 px · JPG, PNG or WebP</span><button type="button" id="reset" hidden>Remove</button></div>
+      <div id="error" role="alert"></div>
+      <fieldset>
+        <legend>Placement</legend>
+        <div id="placements">
+          <button type="button" data-place="top" aria-pressed="true"><svg><use href="#trophy"/></svg>Top 10 Videos<svg><use href="#check"/></svg></button>
+          <button type="button" data-place="chapters" aria-pressed="false"><svg><use href="#list"/></svg>Chapter list<svg><use href="#check"/></svg></button>
+          <button type="button" data-place="liked" aria-pressed="false"><svg><use href="#like"/></svg>Recently Liked<svg><use href="#check"/></svg></button>
+        </div>
+      </fieldset>
+      <div class="details">
+        <label for="title">Episode title <span>Optional</span></label>
+        <input id="title" maxlength="120" placeholder="Social Media Se Growth" autocomplete="off">
+        <label class="switch">Play button overlay<input type="checkbox" id="overlay" checked role="switch"></label>
+      </div>
+      <p class="privacy"><svg><use href="#lock"/></svg>Your image stays on this device.</p>
+    </aside>
+    <section id="workspace" aria-label="Device preview">
+      <div id="devices" role="group" aria-label="Choose device">
+        <button data-device="android" aria-pressed="true"><svg><use href="#phone"/></svg>Android</button>
+        <button data-device="iphone" aria-pressed="false"><svg><use href="#ios"/></svg>iPhone</button>
+        <button data-device="tablet" aria-pressed="false"><svg><use href="#pad"/></svg>Tablet</button>
+        <button data-device="desktop" aria-pressed="false"><svg><use href="#monitor"/></svg>Desktop</button>
+        <button data-device="compare" aria-pressed="false"><svg><use href="#all"/></svg>Compare</button>
+      </div>
+      <div id="canvas" aria-label="Preview canvas" tabindex="0"><div id="stage"></div></div>
+      <div class="status">
+        <div class="metrics"><strong id="size"></strong><span id="crop"></span></div>
+        <div id="zoom" role="group" aria-label="Preview zoom">
+          <button id="minus" aria-label="Zoom out">−</button>
+          <button id="percent" title="Actual size" aria-label="Zoom to 100 percent">100%</button>
+          <button id="plus" aria-label="Zoom in">+</button>
+          <button id="fit-view" title="Fit to view" aria-label="Fit to view"><svg><use href="#fit"/></svg></button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <div role="status" id="announcement" class="sr-only"></div>
+  <noscript>Enable JavaScript to preview your thumbnail.</noscript>
+</body>
+</html>
