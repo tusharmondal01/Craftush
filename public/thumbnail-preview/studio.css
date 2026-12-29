@@ -12,6 +12,7 @@ button {transition:color .16s,background .16s,border-color .16s}
 a {text-decoration:none}
 svg {display:inline-block;flex:none;width:18px;height:18px;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none}
 .symbols,.sr-only,#file {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.sr-only {top:0;left:0}
 .top,.brand,.back,.file-label,.empty,.filled,.primary,.help-line,#placements button,.details label,.privacy,.status,#devices,#devices button,#zoom,#zoom button {display:flex;align-items:center}
 .top,.help-line,.details label,.status {justify-content:space-between}
 .top {height:64px;border-bottom:1px solid var(--line);padding:0 30px}
@@ -66,7 +67,12 @@ legend,.details label {font-size:13px;font-weight:600}
 #devices [aria-pressed=true],#devices [aria-pressed=true]:hover {background:#2d2a26;color:#fff}
 #canvas {overflow:auto;overscroll-behavior:contain;outline-offset:-3px;scrollbar-width:thin;scrollbar-color:#c0b9af transparent}
 #stage {min-width:100%;min-height:100%;display:grid;place-items:center;width:max-content;padding:22px;gap:24px}
-#stage.compare {grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:30px 16px}
+#canvas:has(.compare) {scrollbar-gutter:stable}
+#stage.compare {width:100%;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:30px 16px}
+#stage.compare .figure {width:100%;min-width:0}
+@media(min-width:1350px) {
+  #stage.compare {grid-template-columns:18fr 18fr 26fr 38fr;align-items:center}
+}
 .figure {margin:0;display:flex;align-items:center;flex-direction:column;gap:12px}
 .frame-box {position:relative;flex:none;overflow:clip;filter:drop-shadow(0 15px 13px #3e2f201c) drop-shadow(0 2px 2px #3e2f201a)}
 .figure button {display:flex;align-items:center;gap:8px;padding:5px 10px;background:#fffcf7dd;border:1px solid var(--line);border-radius:8px;font-size:12px;font-weight:550}

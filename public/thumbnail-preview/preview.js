@@ -118,14 +118,14 @@ function chooseDevice(key) {
 function layout(recenter=false) {
   const canvas=$('canvas'), stage=$('stage'), compare=device==='compare';
   const pad=parseFloat(getComputedStyle(stage).paddingLeft);
-  const columns=compare&&matchMedia('(min-width:861px)').matches?2:1;
-  const width=(canvas.clientWidth-2*pad-(columns-1)*16)/columns;
   const height=canvas.clientHeight-2*pad;
   const frames=nodes('.figure');
   for (const frame of frames) {
     const {w,h,edge}=profiles[frame.dataset.profile];
     const outerW=w+2*edge, outerH=h+2*edge;
-    const usableHeight=compare?Math.min(620,Math.max(385,height*.78)):height;
+    // The column already excludes grid gaps and the actual scrollbar gutter.
+    const width=compare?frame.clientWidth-1:canvas.clientWidth-2*pad;
+    const usableHeight=compare?Math.max(320,height-52):height;
     const factor=zoom??Math.min(width/outerW,usableHeight/outerH,1.2);
     const holder=frame.querySelector('.frame-box');
     holder.style.width=(outerW*factor)+'px';
