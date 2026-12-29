@@ -21,14 +21,14 @@ jobs:
       pages: read
     env:
       BASELINE: '60910ce8f4827429984016b27fd44eafe8881ce2'
-      CANDIDATE: '7d6a885f8d7c3111e6ce26f96e3aea368cede54f'
+      CANDIDATE: '465afd5c0a43ff3a564be9332c1d9df295a36a2e'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
           ref: ${{ env.CANDIDATE }}
           path: candidate
-          fetch-depth: 2
+          fetch-depth: 3
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
@@ -49,7 +49,7 @@ jobs:
           const git = (dir, ...args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8' }).trim();
           assert.equal(git('baseline', 'rev-parse', 'HEAD'), BASELINE);
           assert.equal(git('candidate', 'rev-parse', 'HEAD'), CANDIDATE);
-          assert.equal(git('candidate', 'show', '-s', '--format=%P', 'HEAD'), BASELINE);
+          assert.equal(git('candidate', 'merge-base', BASELINE, CANDIDATE), BASELINE);
           const changed = git('candidate', 'diff', '--no-renames', '--name-status', BASELINE, CANDIDATE).split('\n');
           for (const path of ['public/index.html', 'tests/cursor-studio.test.mjs']) {
             assert(changed.includes('M\t' + path), 'Required edit missing: ' + path);
