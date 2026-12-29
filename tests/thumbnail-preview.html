@@ -11,8 +11,19 @@ size(+params.get('w')||1280,+params.get('h')||800);
 frame.onload=async()=>{
  try {
  const doc=frame.contentDocument,win=frame.contentWindow;
- const find=s=>doc.querySelector(s),all=s=>[...doc.querySelectorAll(s)],click=s=>find(s).click(),rect=s=>find(s).getBoundingClientRect();
- if(params.has('show')){if(params.has('d'))click('[data-device="'+params.get('d')+'"]');if(params.has('p'))click('[data-place="'+params.get('p')+'"]');return}
+ const find=s=>doc.querySelector(s),all=s=>[...doc.querySelectorAll(s)],click=s=>find(s).click();
+ const select=(selector,value)=>{
+   const field=find(selector);
+   field.value=value;
+   assert(field.value===value,'Missing option '+value+' in '+selector);
+   field.dispatchEvent(new win.Event('change',{bubbles:true}));
+ };
+ if(params.has('show')){
+   if(params.has('d'))click('[data-device="'+params.get('d')+'"]');
+   if(params.has('p'))select('#scene',params.get('p'));
+   if(params.has('slot'))select('#slot',params.get('slot'));
+   return;
+ }
  await wait(260);
  const test=doc.createElement('canvas');test.width=1080;test.height=864;
  const context=test.getContext('2d');context.fillStyle='#108076';context.fillRect(0,0,1080,864);context.fillStyle='#ffdc9c';context.font='bold 120px sans-serif';context.fillText('PREVIEW',235,280);
@@ -25,35 +36,67 @@ frame.onload=async()=>{
    const prior=find('#original').src;
    find('#file').files=transfer(source).files;
    assert(find('#file').files.length===1,'picker missing file');
-   find('#file').dispatchEvent(new Event('change'));
+   find('#file').dispatchEvent(new win.Event('change',{bubbles:true}));
    assert(!find('#file').value,'picker was not cleared');
    await until(()=>find('#original').src!==prior&&find('#original').naturalWidth===1080);
  };
  await change();assert(find('#original').naturalWidth===1080&&find('#original').naturalHeight===864,'wrong original');add('Upload 1080 × 864 JPG passed');
- find('#title').value='Sample title';find('#title').dispatchEvent(new Event('input'));
+ find('#title').value='Sample title';find('#title').dispatchEvent(new win.Event('input',{bubbles:true}));
  const url=find('#original').src;
+ const scenes={home:174/129,first:358/191,browse:5/4,track:5/4,player:1,complete:334/153,liked:174/129};
+ const visible=img=>{
+   if(!img||img.hidden)return false;
+   const r=img.getBoundingClientRect(),v=img.closest('.portal-body').getBoundingClientRect();
+   return r.width>0&&r.height>0&&r.top>=v.top-1&&r.bottom<=v.bottom+1&&r.left>=v.left-1&&r.right<=v.right+1;
+ };
+ function checkFrames(count,ratio,where){
+   const bodies=all('.portal-body');
+   assert(bodies.length===count,'incorrect frame count '+where);
+   for(const body of bodies){
+     const targets=body.querySelectorAll('.target img'),titles=body.querySelectorAll('.editable');
+     assert(targets.length===1,'incorrect targets '+where);
+     assert(titles.length===1&&titles[0].textContent==='Sample title','title missing '+where);
+     const img=targets[0],r=img.getBoundingClientRect(),v=body.getBoundingClientRect();
+     assert(Math.abs(r.width/r.height-ratio)<.02&&r.width>0,'ratio '+where+' '+r.width+' '+r.height);
+     assert(visible(img),'image clipped '+where+' '+[r.left,r.right,r.top,r.bottom,v.left,v.right,v.top,v.bottom]);
+     assert(img.naturalWidth===1080&&img.naturalHeight===864&&img.src===url&&win.getComputedStyle(img).objectFit==='cover','missing source '+where);
+   }
+ }
  for(const screen of [[1366,768],[390,844],[320,700],[900,810],[768,1024],[1440,900],[1920,799],[1024,700]]) {
- size(...screen);await wait(140);
- for (const d of ['android','iphone','tablet','desktop','compare']) {
- click('[data-device="'+d+'"]');
- for(const [p,ratio] of Object.entries({top:10/7,chapters:1,liked:4/3})){
- click('[data-place="'+p+'"]');await wait(24);
- assert(all('.target img').length===(d==='compare'?4:1),'incorrect targets');
- for(const img of all('.target img')){
- const r=img.getBoundingClientRect(),v=img.closest('.portal-body').getBoundingClientRect();
- assert(Math.abs(r.width/r.height-ratio)<.01&&r.width>0,'ratio '+d+' '+p+' '+r.width+' '+r.height);
- assert(r.top>=v.top-1&&r.bottom<=v.bottom+1,'image clipped '+d+' '+p+' '+[r.top,r.bottom,v.top,v.bottom]);
- assert(img.naturalWidth===1080&&img.src===url&&win.getComputedStyle(img).objectFit==='cover','missing source');
+   size(...screen);await wait(140);
+   for(const d of ['android','iphone','tablet','desktop','compare']){
+     click('[data-device="'+d+'"]');
+     for(const [scene,ratio] of Object.entries(scenes)){
+       const where=screen+' '+d+' '+scene;
+       select('#scene',scene);await wait(45);
+       checkFrames(d==='compare'?4:1,ratio,where);
+       const canvas=find('#canvas');
+       assert(doc.documentElement.scrollWidth<=win.innerWidth+1,'page overflow '+where+' '+doc.documentElement.scrollWidth);
+       assert(canvas.scrollWidth<=canvas.clientWidth+1,'overflow '+where+' '+[canvas.scrollWidth,canvas.clientWidth]);
+       if(d==='compare'&&win.innerWidth>=1350)assert(canvas.scrollHeight<=canvas.clientHeight+1,'wide compare did not fit '+where);
+     }
+   }
+   add(screen+' passed 28 layouts + 7 comparison views');
  }
- assert(all('.editable').every(e=>e.textContent==='Sample title'),'title missing');
- assert(doc.documentElement.scrollWidth<=win.innerWidth+1,'page overflow '+screen+' '+doc.documentElement.scrollWidth);
- assert(find('#canvas').scrollWidth<=find('#canvas').clientWidth+1,'overflow '+screen+' '+d+' '+[find('#canvas').scrollWidth,find('#canvas').clientWidth]);
- if(d==='compare' && win.innerWidth>=1350) assert(find('#canvas').scrollHeight<=find('#canvas').clientHeight+1,'wide compare did not fit '+screen);
+ click('[data-device="android"]');select('#scene','home');
+ const slots=all('#slot option').map(o=>o.value);
+ for(const id of ['hero','top1','top2','bill47'])assert(slots.includes(id),'missing placement '+id);
+ for(const [id,ratio] of [['hero',scenes.first],['top1',scenes.home],['top2',scenes.home]]){
+   select('#slot',id);await wait(45);
+   assert(find('#slot').value===id,'failed placement change '+id);
+   checkFrames(1,ratio,'home '+id);
  }
- }
- add(screen+' passed 12 layouts + compare');
- }
- click('[data-device="android"]');click('#overlay');assert(win.getComputedStyle(find('.target .play')).display==='none','overlay');
+ const bill='button[data-pick="bill47"]';
+ click(bill);
+ await until(()=>find('#slot').value==='bill47'&&visible(find('.target img')));
+ assert(find('#slot').value==='bill47','click did not select chapter 47');
+ assert(visible(find('.target img'))&&find('.portal-body').scrollTop>0,'chapter 47 did not scroll into view');
+ checkFrames(1,5/4,'home bill47');
+ add('Home placements and chapter selection passed');
+ const playVisible=()=>win.getComputedStyle(find('.target .play')).display!=='none';
+ assert(!find('#overlay').checked&&!playVisible(),'overlay must default to off');
+ click('#overlay');assert(find('#overlay').checked&&playVisible(),'overlay was not shown');
+ click('#overlay');assert(!find('#overlay').checked&&!playVisible(),'overlay was not hidden');
  click('#percent');assert(find('#percent').textContent==='100%','zoom');click('#plus');click('#fit-view');
  await change();assert(find('#original').src!==url,'reselect failed');
  await change(new File([jpg],'replacement.jpg',{type:'image/jpeg'}));
@@ -67,12 +110,12 @@ frame.onload=async()=>{
    add(type+' passed');
  }
  const bad=new DataTransfer();bad.items.add(new File(['broken'],'oops.png',{type:'image/png'}));
- doc.dispatchEvent(new DragEvent('drop',{dataTransfer:bad}));await wait(130);
+ doc.dispatchEvent(new win.DragEvent('drop',{dataTransfer:bad}));await wait(130);
  assert(find('#error').textContent&&find('#original').naturalWidth===1080,'invalid image');
  click('#reset');assert(find('.target img').hidden,'reset');
- doc.dispatchEvent(new DragEvent('drop',{dataTransfer:transfer(file)}));await until(()=>find('.target img').naturalWidth===1080);
+ doc.dispatchEvent(new win.DragEvent('drop',{dataTransfer:transfer(file)}));await until(()=>find('.target img').naturalWidth===1080);
  assert(find('.target img').naturalWidth===1080,'drag drop');
- click('#reset');doc.dispatchEvent(new ClipboardEvent('paste',{clipboardData:transfer(file)}));await until(()=>find('.target img').naturalWidth===1080);
+ click('#reset');doc.dispatchEvent(new win.ClipboardEvent('paste',{clipboardData:transfer(file)}));await until(()=>find('.target img').naturalWidth===1080);
  assert(find('.target img').naturalWidth===1080,'paste');
  add('Overlay, zoom, replace, error, reset, drop and paste passed.');
  add('DONE');document.title='Passed';

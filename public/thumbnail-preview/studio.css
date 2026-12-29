@@ -13,7 +13,7 @@ a {text-decoration:none}
 svg {display:inline-block;flex:none;width:18px;height:18px;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none}
 .symbols,.sr-only,#file {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .sr-only {top:0;left:0}
-.top,.brand,.back,.file-label,.empty,.filled,.primary,.help-line,#placements button,.details label,.privacy,.status,#devices,#devices button,#zoom,#zoom button {display:flex;align-items:center}
+.top,.brand,.back,.file-label,.empty,.filled,.primary,.help-line,.details label,.privacy,.status,#devices,#devices button,#zoom,#zoom button {display:flex;align-items:center}
 .top,.help-line,.details label,.status {justify-content:space-between}
 .top {height:64px;border-bottom:1px solid var(--line);padding:0 30px}
 .brand {gap:7px;font-weight:750;font-size:21px;letter-spacing:-1px}
@@ -45,12 +45,11 @@ h1 span,.replace,#reset {color:var(--coral)}
 #error {font-size:12px;margin-top:4px;color:#99381d}
 fieldset {border:0;margin:24px 0 20px;min-width:0}
 legend,.details label {font-size:13px;font-weight:600}
-#placements {display:grid;gap:5px;margin:9px 0 0}
-#placements button {width:100%;gap:11px;padding:0 12px;min-height:41px;border:1px solid transparent;border-radius:9px;font-size:13px;font-weight:500;color:#504b45}
-#placements button:hover,#devices button:hover {background:#f4eee5}
-#placements button[aria-pressed=true] {background:var(--rose);border-color:#efc0ad;color:#ae412f;font-weight:600}
-#placements svg:last-child {visibility:hidden;margin-left:auto;width:16px;stroke-width:2.3}
-#placements [aria-pressed=true] svg:last-child {visibility:visible}
+.choices {display:grid;gap:13px;margin:20px 0}
+.choices label {display:grid;min-width:0;gap:6px;font-size:13px;font-weight:600}
+.choices select {cursor:pointer;appearance:none;min-width:0;width:100%;border:1px solid #dcd5c9;border-radius:9px;padding:11px 30px 11px 12px;font:500 13px/1.35 Inter,system-ui,sans-serif;white-space:nowrap;text-overflow:ellipsis;color:var(--ink);background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%2360584d' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") right 10px center no-repeat}
+.choices select:focus-visible {outline:2px solid var(--coral);outline-offset:2px}
+.choices .hint {font-size:12px;color:var(--muted);margin-top:-3px;line-height:1.45}
 .details label span {font-weight:400;color:var(--muted);font-size:12px}
 #title {border-radius:9px;background:#fff;border:1px solid #dcd5c9;font-size:13px;padding:11px 12px;width:100%;margin:9px 0 20px}
 #title::placeholder {color:#827c75}
@@ -91,7 +90,7 @@ legend,.details label {font-size:13px;font-weight:600}
 @media(max-height:800px) and (min-width:861px) {
   .top {height:52px} main {height:calc(100dvh - 52px)}
   aside {padding-block:18px}.subtitle {margin:5px 0 15px}.file-label {min-height:140px;padding:10px}.sheets {margin:6px 0 12px;height:29px;width:35px}.sheets svg{width:23px}
-  fieldset {margin:15px 0}.privacy {margin-top:16px;padding-top:12px}#title {margin:6px 0 14px}#placements button{min-height:36px}
+  fieldset {margin:15px 0}.privacy {margin-top:16px;padding-top:12px}#title {margin:6px 0 14px}.choices{gap:10px;margin:13px 0}
   #devices {margin-top:10px}.status{padding-bottom:10px;min-height:45px}
 }
 @media(max-width:1040px) and (min-width:861px) {#devices button {font-size:12px;gap:4px;padding:0 7px}.metrics{flex-direction:column;align-items:start;gap:2px}}
@@ -99,7 +98,7 @@ legend,.details label {font-size:13px;font-weight:600}
   .top {height:50px;padding:0 17px}.brand {font-size:19px}
   main {display:flex;flex-direction:column;height:auto}
   aside {display:contents}
-  h1 {margin:15px 16px 12px;font-size:22px}.subtitle,.sheets,.empty>span:last-child,legend,#placements svg:last-child {display:none}
+  h1 {margin:15px 16px 12px;font-size:22px}.subtitle,.sheets,.empty>span:last-child,legend {display:none}
   #drop {margin:0 16px;border-radius:11px}
   .file-label {min-height:0;padding:8px}
   .primary {margin:0;padding:8px 14px}
@@ -107,8 +106,9 @@ legend,.details label {font-size:13px;font-weight:600}
   .original img {max-width:72px;max-height:45px}
   .help-line,#error {margin:6px 16px 0;font-size:11px}#error:empty{display:none}
   fieldset {margin:11px 12px}
-  #placements {grid-template-columns:repeat(3,1fr);margin:0;gap:2px}
-  #placements button {justify-content:center;font-size:12px;gap:5px;padding:0 3px;min-height:38px;line-height:1.2}
+  .choices {grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:11px 16px 14px}
+  .choices .hint {display:none}.choices label {font-size:12px}
+  .choices select {font-size:12px;padding:10px 20px 10px 7px;background-position:right 4px center}
   .details {order:3;margin:18px 20px 0}.privacy {order:4;margin:18px 20px;padding-top:12px}
   #title {font-size:16px}
   #workspace {height:clamp(590px,85dvh,980px);border-block:1px solid var(--line)}
@@ -119,5 +119,5 @@ legend,.details label {font-size:13px;font-weight:600}
   #zoom button {width:29px}
   #stage.compare {grid-template-columns:1fr}
 }
-@media(max-width:450px){#placements svg {display:none}#placements button {font-size:11px}}
+
 @media(prefers-reduced-motion:reduce){*,*::before{transition:none!important}}

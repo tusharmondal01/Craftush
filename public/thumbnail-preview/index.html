@@ -8,9 +8,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;550;600;650;700;750;800&amp;display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./studio.css?v=2">
-  <link rel="stylesheet" href="./portal.css">
-  <script defer src="./preview.js?v=2"></script>
+  <link rel="stylesheet" href="./studio.css?v=3">
+  <link rel="stylesheet" href="./portal.css?v=3">
+  <script defer src="./preview.js?v=3"></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -35,6 +35,16 @@
     <symbol id="sky" viewBox="0 0 24 24"><path d="M3 15v-3a9 9 0 0 1 18 0v3"/><rect x="2" y="13" width="5" height="8" rx="2"/><rect x="17" y="13" width="5" height="8" rx="2"/></symbol>
     <symbol id="smile" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M9 9v1m6-1v1m-7 4q4 5 8 0"/></symbol>
     <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="bookmark" viewBox="0 0 24 24"><path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-4z"/></symbol>
+    <symbol id="wallet" viewBox="0 0 24 24"><path d="M19 8V4H5a2 2 0 0 0 0 4h15v13H5a2 2 0 0 1-2-2V6m17 6h-4a2 2 0 0 0 0 4h4"/></symbol>
+    <symbol id="money" viewBox="0 0 24 24"><path d="M2 8h20L12 2zM3 18h18M2 21h20M5 11v5m4-5v5m6-5v5m4-5v5"/></symbol>
+    <symbol id="health" viewBox="0 0 24 24"><path d="M12 21 3.7 12.5C-2 5 7 0 12 6.4 17 0 26 5 20.3 12.5Z"/><path d="M4 12h4l2-4 3 8 2-4h5"/></symbol>
+    <symbol id="car" viewBox="0 0 24 24"><path d="M4 10 6 5h12l2 5M3 10h18v8H3zM5 18v2m14-2v2M6 14h2m8 0h2"/></symbol>
+    <symbol id="recent" viewBox="0 0 24 24"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7M12 7v5l4 2"/></symbol>
+    <symbol id="user" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="12" cy="10" r="3.2"/><path d="M6.5 21v-1a5.5 5.5 0 0 1 11 0v1"/></symbol>
+    <symbol id="glasses" viewBox="0 0 24 24"><circle cx="6.5" cy="15" r="4.5"/><circle cx="17.5" cy="15" r="4.5"/><path d="M11 15h2M2 14l3-9h2m15 9-3-9h-2"/></symbol>
+    <symbol id="share" viewBox="0 0 24 24"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 10 6-4m-6 8 6 4"/></symbol>
+    <symbol id="wifi" viewBox="0 0 24 24"><path d="M2 9q10-9 20 0M5 12q7-6 14 0M8 15q4-3 8 0M11.5 18h1"/></symbol>
   </svg>
   <header class="top">
     <a class="brand" href="/"><svg><use href="#spark"/></svg>Craftush</a>
@@ -43,7 +53,7 @@
   <main>
     <aside>
       <h1>Thumbnail Preview<span>.</span></h1>
-      <p class="subtitle">Check your artwork in the SkillZi app layout.</p>
+      <p class="subtitle">See your thumbnail in SkillZi.</p>
       <div id="drop">
         <input type="file" id="file" accept="image/jpeg,image/png,image/webp" aria-label="Upload thumbnail" aria-describedby="help">
         <label for="file" class="file-label">
@@ -61,18 +71,26 @@
       </div>
       <div class="help-line"><span id="help">1080 × 864 px · JPG, PNG or WebP</span><button type="button" id="reset" hidden>Remove</button></div>
       <div id="error" role="alert"></div>
-      <fieldset>
-        <legend>Placement</legend>
-        <div id="placements">
-          <button type="button" data-place="top" aria-pressed="true"><svg><use href="#trophy"/></svg>Top 10 Videos<svg><use href="#check"/></svg></button>
-          <button type="button" data-place="chapters" aria-pressed="false"><svg><use href="#list"/></svg>Chapter list<svg><use href="#check"/></svg></button>
-          <button type="button" data-place="liked" aria-pressed="false"><svg><use href="#like"/></svg>Recently Liked<svg><use href="#check"/></svg></button>
-        </div>
+      <fieldset class="choices">
+        <legend class="sr-only">SkillZi layout</legend>
+        <label>Screen
+          <select id="scene">
+            <option value="home">01 · Returning learner</option>
+            <option value="first">02 · First visit</option>
+            <option value="browse">03 · Browse by track</option>
+            <option value="track">04 · Track details</option>
+            <option value="player">05 · Lesson player</option>
+            <option value="complete">06 · Lesson complete</option>
+            <option value="liked">Recently Liked</option>
+          </select>
+        </label>
+        <label>Placement<select id="slot"></select></label>
+        <p class="hint">You can also select a thumbnail in the preview.</p>
       </fieldset>
       <div class="details">
         <label for="title">Episode title <span>Optional</span></label>
-        <input id="title" maxlength="120" placeholder="Social Media Se Growth" autocomplete="off">
-        <label class="switch">Play button overlay<input type="checkbox" id="overlay" checked role="switch"></label>
+        <input id="title" maxlength="120" placeholder="Social media pe reach kaise badhayein?" autocomplete="off">
+        <label class="switch">Play button overlay<input type="checkbox" id="overlay" role="switch"></label>
       </div>
       <p class="privacy"><svg><use href="#lock"/></svg>Your image stays on this device.</p>
     </aside>
